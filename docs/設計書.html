@@ -1,0 +1,1706 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>経費精算ワークフロー 設計書</title>
+<style>
+:root{--ink:#1a1a1a;--line:#8a8a8a;--muted:#555;--head:#e8eef5;--code:#f4f4f4;--acc:#1f5fa6;--warn:#b26a00}
+html,body{background:#fff;color:var(--ink)}
+body{font-family:system-ui,"Yu Gothic UI",Meiryo,sans-serif;font-size:13px;line-height:1.65;margin:0;padding:24px}
+main{max-width:1000px;margin:0 auto}
+h1{font-size:24px;border-bottom:3px solid var(--acc);padding-bottom:6px;margin:0 0 12px}
+h2{font-size:19px;border-left:8px solid var(--acc);padding-left:8px;margin:36px 0 12px}
+h3{font-size:15px;border-bottom:1px solid #bbb;padding-bottom:2px;margin:24px 0 8px}
+h4{font-size:13px;margin:16px 0 6px;color:#333}
+p{margin:6px 0}
+ul,ol{margin:6px 0 6px 0;padding-left:1.6em}
+li{margin:2px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:12px}
+th,td{border:1px solid var(--line);padding:4px 6px;vertical-align:top;text-align:left}
+th{background:var(--head);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+thead{display:table-header-group}
+tr{page-break-inside:avoid}
+table.small{font-size:11px}
+table.small th,table.small td{padding:3px 4px}
+code{font-family:Consolas,"Courier New",monospace;background:var(--code);padding:0 3px;font-size:12px;word-break:break-all}
+pre{font-family:Consolas,"Courier New",monospace;background:var(--code);border:1px solid #ccc;padding:8px;font-size:11.5px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0}
+pre code{background:none;padding:0}
+figure{margin:12px 0}
+figure svg{width:100%;max-width:1000px;height:auto;display:block;border:1px solid #ddd;background:#fff}
+figcaption{font-size:12px;color:var(--muted);margin-top:4px}
+figure img{max-width:100%;height:auto;border:1px solid #bbb;display:block}
+.meta{border:1px solid var(--line);padding:8px 12px;margin:12px 0;background:#fafafa}
+.meta table{margin:0;width:auto;min-width:60%}
+.toc{border:1px solid var(--line);padding:10px 16px;margin:12px 0 24px;background:#fafcff}
+.toc ol{margin:4px 0;padding-left:1.6em;columns:2;column-gap:28px}
+.toc li{break-inside:avoid}
+.note{border-left:4px solid #c90;background:#fffbe6;padding:6px 10px;margin:8px 0}
+.decision{border:1px solid var(--line);margin:10px 0 16px;padding:0}
+.decision h4{margin:0;padding:6px 10px;background:var(--head)}
+.decision .row{display:grid;grid-template-columns:110px 1fr;border-top:1px solid #ccc}
+.decision .row>div{padding:5px 10px}
+.decision .row>div:first-child{background:#f6f6f6;font-weight:600;border-right:1px solid #ccc}
+.kbd{border:1px solid #999;border-radius:3px;padding:0 4px;font-size:11px;background:#fff}
+.muted{color:var(--muted)}
+a{color:#0b4f9c}
+@media print{
+  @page{size:A4;margin:15mm}
+  body{padding:0;font-size:10.5pt}
+  main{max-width:none}
+  h2{page-break-before:always}
+  h2.first{page-break-before:auto}
+  figure,pre,.decision{page-break-inside:avoid}
+  .toc ol{columns:2}
+  a{color:inherit;text-decoration:none}
+  figure svg{border:none}
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>経費精算ワークフロー 設計書</h1>
+
+<div class="meta">
+<table>
+<tr><th>文書名</th><td>経費精算ワークフロー 設計書</td></tr>
+<tr><th>版</th><td>1.0</td></tr>
+<tr><th>作成日</th><td>2026-09-05</td></tr>
+<tr><th>対象システム版</th><td>SPEC v1.3（<code>docs/SPEC.md</code>。DB スキーマ <code>user_version=2</code>）</td></tr>
+<tr><th>読者</th><td>情報システム部門・開発者・評価者</td></tr>
+<tr><th>関連文書</th><td><code>docs/SPEC.md</code>（仕様書・実装契約）、<code>README.md</code>（導入・運用）、<code>docs/解説書.html</code>（利用者向け操作解説）、<code>docs/dev/API_SHAPES.md</code>（API 実応答形）、<code>docs/dev/BACKEND_CONVENTIONS.md</code> / <code>FRONTEND_CONVENTIONS.md</code>（実装規約）、<code>docs/test-result.txt</code>（テスト結果）</td></tr>
+</table>
+</div>
+
+<nav class="toc">
+<strong>目次</strong>
+<ol>
+<li><a href="#s1">概要</a></li>
+<li><a href="#s2">要件と対応</a></li>
+<li><a href="#s3">設計判断と理由</a></li>
+<li><a href="#s4">システム構成</a></li>
+<li><a href="#s5">画面設計</a></li>
+<li><a href="#s6">データモデル</a></li>
+<li><a href="#s7">申請の状態遷移</a></li>
+<li><a href="#s8">承認エンジン</a></li>
+<li><a href="#s9">仕訳エンジン</a></li>
+<li><a href="#s10">API 仕様</a></li>
+<li><a href="#s11">セキュリティ設計</a></li>
+<li><a href="#s12">テスト</a></li>
+<li><a href="#s13">既知の制約と拡張案</a></li>
+<li><a href="#appA">付録 A 監査 action 一覧</a></li>
+<li><a href="#appB">付録 B エラーコード一覧</a></li>
+<li><a href="#appC">付録 C 設定項目一覧</a></li>
+</ol>
+</nav>
+
+<!-- ================================================================ -->
+<h2 id="s1" class="first">1. 概要</h2>
+
+<h3>1.1 目的</h3>
+<p>本書は、経費精算ワークフロー（以下「本システム」）の設計を、情報システム部門・開発者・評価者が読める粒度でまとめたものです。本システムは Windows 11 のローカル PC 上で「申請 → 承認 → 仕訳作成 → CSV 出力」までを完結させる Web アプリケーションで、承認フロー（承認ルート）と複合仕訳（仕訳テンプレート）を管理画面から自由に設計できることを主要な要件としています。仕様の正は <code>docs/SPEC.md</code>（v1.3）であり、本書は仕様を丸写しせず、「なぜその構造にしたか」「コードのどこに何があるか」を中心に再構成しています。ファイル名・関数名・テーブル名・API パスはすべて <code>server.js</code>、<code>src/**</code>、<code>public/js/**</code> の実装から起こしています。</p>
+
+<h3>1.2 対象範囲</h3>
+<table>
+<thead><tr><th style="width:24%">範囲</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>対象とする機能</td><td>ログイン・セッション、経費申請の作成／編集／提出／取下げ／取消／複製、承認（承認・却下・差戻し・委任・代理承認）、承認ルートの設計とテスト実行、仕訳テンプレートの設計とプレビュー、承認仕訳・支払仕訳の生成／行編集／確定／確定取消／反対仕訳、CSV 出力、マスタ管理、監査ログ、バックアップ、デモデータ投入</td></tr>
+<tr><td>対象としない機能</td><td>領収書・証憑の添付、まとめ払い（複数申請の合算振込）、法人カードの月次引落消込、仮払金の差額精算、異種承認者の並列承認、兼務（複数部門所属）、Shift_JIS CSV、補助科目、HTTPS／多要素認証、通知（13 章参照）</td></tr>
+<tr><td>実行環境</td><td>Windows 11 Pro、Node.js v22.16 以上（推奨 v24 LTS。本 PC は v24.18.0）。npm パッケージ依存ゼロ、ビルド不要。待受は <code>127.0.0.1:8787</code>。ブラウザは Microsoft Edge（Chromium 系）を想定</td></tr>
+<tr><td>成果物</td><td>ソースコード一式、<code>README.md</code>、本書、<code>docs/解説書.html</code>、<code>tests/</code> と <code>docs/test-result.txt</code></td></tr>
+</tbody>
+</table>
+
+<h3>1.3 前提</h3>
+<ul>
+<li><strong>ローカル完結</strong>: サーバ・DB・ブラウザが同一 PC で動作します。外部 CDN・Web フォント・外部 API を参照せず、オフラインで動作します。</li>
+<li><strong>Node.js 標準モジュールのみ</strong>: <code>node:http</code> / <code>node:sqlite</code> / <code>node:crypto</code> / <code>node:fs</code> / <code>node:path</code> / <code>node:child_process</code> で実装し、<code>package.json</code> に依存を記載しません（<code>"type": "module"</code> と <code>scripts</code> のみ）。<code>node:sqlite</code> の <code>DatabaseSync#isTransaction</code> を使うため最低版は v22.16 です。</li>
+<li><strong>単一 DB ファイル</strong>: <code>data/expense.db</code>（SQLite、WAL モード）。持ち運びはサーバ停止後、または <code>POST /api/admin/backup</code>（<code>VACUUM INTO</code>）で行います。</li>
+<li><strong>時刻</strong>: <code>server.js</code> 先頭で <code>process.env.TZ = 'Asia/Tokyo'</code> を設定し、DB の日時は <code>util.nowIso()</code> が返す <code>YYYY-MM-DDTHH:mm:ss+09:00</code> 形式、日付は <code>YYYY-MM-DD</code> に統一します。</li>
+<li><strong>金額</strong>: すべて整数（円）。消費税は明細ごとに整数演算で求め、集約時に再計算しません（3.5 節、9 章）。</li>
+</ul>
+
+<h3>1.4 用語の要点</h3>
+<p>本書の用語は SPEC 15 章の用語集に従います。特に重要なものを再掲します。</p>
+<table>
+<thead><tr><th style="width:22%">用語</th><th>定義（対応するテーブル・列）</th></tr></thead>
+<tbody>
+<tr><td>申請（経費申請）</td><td><code>expense_reports</code> 1 件。番号は申請番号 <code>report_no</code>（<code>EXP-{年度}-{5桁}</code>。初回提出時に採番）</td></tr>
+<tr><td>明細</td><td><code>expense_lines</code>。1 領収書 = 1 明細を基本とし、<code>amount</code>（税込）と <code>tax_amount</code> を明細ごとに保持</td></tr>
+<tr><td>承認ルート</td><td><code>approval_routes</code>。条件（<code>condition_json</code>）とステップ列（<code>steps_json</code>）の定義</td></tr>
+<tr><td>ステップ / タスク</td><td>ステップはルート定義上の 1 段。タスク <code>approval_tasks</code> は提出時にステップから実体化された行（round 単位）</td></tr>
+<tr><td>候補者</td><td>タスクの承認権を持つユーザー（<code>approval_task_candidates</code>）。委任先（<code>is_delegate=1</code>）を含む</td></tr>
+<tr><td>round</td><td>提出回数（<code>expense_reports.round</code>）。差戻し・取下げ後の再提出で +1</td></tr>
+<tr><td>委任</td><td>期間を区切って自分の承認権を他者にも与える設定（<code>users.delegate_user_id / delegate_from / delegate_to</code>）。提出時点の委任先を <code>approval_task_candidates.delegate_user_id</code> にスナップショットする</td></tr>
+<tr><td>代理承認</td><td>ADMIN が候補者に代わって行う操作（<code>approval_history.on_behalf=1</code>、<code>on_behalf_of_user_id</code>）</td></tr>
+<tr><td>承認仕訳 / 支払仕訳</td><td><code>journal_entries.event='APPROVAL'</code>（費用計上）/ <code>'PAYMENT'</code>（未払金消込）</td></tr>
+<tr><td>確定取消 / 反対仕訳</td><td>未出力の確定仕訳を <code>CANCELLED</code> にする操作 / 出力済仕訳を DR・CR 反転の新仕訳で打ち消す操作（<code>reversal_of_id</code> / <code>reversed_by_id</code>）</td></tr>
+<tr><td>支払要否</td><td>明細に <code>payment_methods.settlement_type='REIMBURSE'</code> が 1 件以上ある申請 = 支払仕訳が必要（派生値 <code>requires_payment</code>）</td></tr>
+<tr><td>実効グループキー</td><td>行ルールの <code>group_by</code> に、科目・税区分・部門・相手先の決定に必要なキーを加えた実際の集約単位（<code>engines/journal.js effectiveGroupKeys()</code>）</td></tr>
+<tr><td>別記 / 内税 / 対象外</td><td>CSV の税計算区分（<code>journal_lines.tax_calc_kind</code> = <code>SEPARATE</code> / <code>INCLUDED</code> / <code>NA</code>）</td></tr>
+</tbody>
+</table>
+
+<!-- ================================================================ -->
+<h2 id="s2">2. 要件と対応</h2>
+<p>ユーザー要件（SPEC 0 章）と、それを満たす機能・画面・本書の章の対応を示します。「確認方法」は評価者が実機で確かめる手順です。</p>
+<table>
+<thead><tr><th style="width:20%">要件</th><th style="width:30%">満たす機能・実装</th><th style="width:18%">画面</th><th style="width:10%">本書の章</th><th>確認方法</th></tr></thead>
+<tbody>
+<tr><td>この PC で実際に動くこと。他 PC への導入手順（無償）</td><td>Node.js 標準のみで実装。<code>start.cmd</code>（<code>node --disable-warning=ExperimentalWarning server.js</code>）で起動し、listen 後にブラウザを自動起動。<code>server.js</code> 冒頭で Node 版を検査し、不足時は日本語メッセージで終了</td><td>—</td><td>4 章</td><td><code>start.cmd</code> をダブルクリック → <code>http://localhost:8787</code> が開く。README 1・2 章の導入手順</td></tr>
+<tr><td>申請 → 承認 → 仕訳作成がローカルで完結</td><td><code>services/reports.js</code>（提出）→ <code>services/approvals.js</code>（承認）→ <code>services/journals.js</code>（仕訳生成・確定）→ CSV 出力。すべて同一プロセス・単一 SQLite</td><td>申請、承認、経理</td><td>7・8・9 章</td><td>README 5 章のデモウォークスルー ①〜④（<code>tests/e2e.test.js</code> でも自動化）</td></tr>
+<tr><td>承認フローを自由に設計できる</td><td>承認ルート（条件 7 種 × ステップ定義 9 項目 × priority）を管理画面で編集。純関数エンジン <code>engines/approval.js</code> と共有バリデータ <code>validate-route.mjs</code>。保存前に未保存定義でテスト実行（<code>POST /api/admin/approval-routes/test</code>）</td><td><code>#/admin/routes</code></td><td>8 章</td><td><code>R_HIGH</code> を開き「テスト実行」（申請者 伊藤・150,000）→ 田中 → 社長・専務（ALL）→ 高橋・鈴木 が表示される（ウォークスルー ⑤）</td></tr>
+<tr><td>複合仕訳を含めて仕訳作成を自由に設定できる</td><td>仕訳テンプレート（行ルール 13 項目の配列）を管理画面で編集。純関数エンジン <code>engines/journal.js</code> と共有バリデータ <code>validate-template.mjs</code>。任意の申請でプレビュー（<code>POST /api/journals/preview</code>）</td><td><code>#/admin/templates</code>、経理の仕訳作成モーダル</td><td>9 章</td><td><code>J_STD</code> を「展示会出張」でプレビュー → 旅費交通費 9,091 / 会議費 4,546 / 仮払消費税 1,363 / 未払金 15,000 の 4 行</td></tr>
+<tr><td>ログイン機能。アカウントごとに「自分の申請状況」と「自分の承認対象」を確認できる</td><td>Cookie セッション（scrypt ハッシュ）。<code>GET /api/dashboard</code>（自分の申請の状態別件数・要対応）と <code>GET /api/approvals/inbox</code>（候補者テーブルで判定する SQL）。認可はサーバ側で判定</td><td><code>#/</code>、<code>#/reports</code>、<code>#/approvals</code></td><td>5・8・11 章</td><td>yamada でログイン → 要対応「差戻し 1・下書き 1」、sato でログイン → 承認待ち #2・#11</td></tr>
+<tr><td>Web ブラウザで動作</td><td>Vanilla JS の SPA（hash ルーティング、ES Modules、フレームワークなし）。CSP <code>script-src 'self'; style-src 'self'</code> の下で動作</td><td>全画面</td><td>4・5 章</td><td>Edge で <code>http://localhost:8787</code> を開く。DevTools の Console に CSP 違反・例外が出ない</td></tr>
+<tr><td>設計書・ソースコード・解説書を作成する</td><td>本書（<code>docs/設計書.html</code>）、<code>docs/解説書.html</code>、ソース一式、<code>tests/</code> + <code>docs/test-result.txt</code></td><td>—</td><td>12 章</td><td><code>docs/</code> 配下の成果物と <code>tools/export-pdf.mjs</code> による PDF 化</td></tr>
+</tbody>
+</table>
+<p class="muted">補足: SPEC 0.1 の「対応章」は仕様書の章番号です。本書では上表の「本書の章」に読み替えてください。</p>
+
+<!-- ================================================================ -->
+<h2 id="s3">3. 設計判断と理由</h2>
+<p>本システムの構造を決めた 7 つの判断について、採用案と、検討したが採らなかった案を対比して示します。各判断は後続の章（4・6・8・9・11 章）の前提になります。</p>
+
+<div class="decision">
+<h4>3.1 依存パッケージゼロ・Node.js 標準モジュールのみ</h4>
+<div class="row"><div>採用案</div><div><code>node:http</code> / <code>node:sqlite</code> / <code>node:crypto</code> / <code>node:fs</code> / <code>node:path</code> / <code>node:child_process</code> だけで実装し、<code>package.json</code> には依存を書きません。テストも標準の <code>node --test</code> を使います。導入は「Node.js v24 LTS をインストールしてフォルダをコピーし <code>start.cmd</code> を実行する」だけです。</div></div>
+<div class="row"><div>不採用案と理由</div><div>Express + better-sqlite3 等の一般的な構成は、<code>npm install</code>（インターネット接続・ネイティブモジュールのビルド環境）が必要になり、「この PC で確実に動く」「他 PC へ無償で導入できる」という要件に対してリスクが増えるため採りませんでした。代償として Shift_JIS 出力（<code>iconv-lite</code> 相当）は諦め、Excel での別名保存を運用手順にしています（13 章）。</div></div>
+</div>
+
+<div class="decision">
+<h4>3.2 同期 SQLite（<code>node:sqlite</code>）と <code>tx()</code> ヘルパ</h4>
+<div class="row"><div>採用案</div><div><code>DatabaseSync</code> を使い、書込みはすべて <code>db.tx(fn)</code>（<code>src/db.js createTx()</code>。<code>BEGIN IMMEDIATE</code> → <code>fn()</code> → <code>COMMIT</code>、例外時 <code>ROLLBACK</code>、入れ子は外側に参加、<code>fn</code> が Promise を返すと例外）の中で行います。ハンドラは「<code>await</code> で入力を揃える → 同期 <code>tx()</code> → 応答」に固定し、tx 内で <code>await</code>・ファイル I/O・scrypt を禁止します。楽観ロックは <code>expense_reports.version</code> / <code>journal_entries.version</code> です。</div></div>
+<div class="row"><div>不採用案と理由</div><div>非同期 DB クライアントで <code>await</code> を挟むトランザクションは、単一プロセスの Node で複数リクエストが交互に実行される際にトランザクション境界が混線し、「承認の二重実行」「採番の重複」を防ぎにくくなります。同期 API なら 1 つの <code>tx()</code> の中で他のリクエストが割り込まないため、6.4 の「同一 tx 内の再検証」と 4.4 の <code>UPDATE … RETURNING</code> 採番が素直に成立します。ORM も不要と判断しました。</div></div>
+</div>
+
+<div class="decision">
+<h4>3.3 純関数エンジン（<code>engines/approval.js</code>・<code>engines/journal.js</code>）と services 層</h4>
+<div class="row"><div>採用案</div><div>承認ルートの選択・候補者解決・ステップ実体化と、仕訳テンプレートから仕訳行を生成する処理を、DB にも HTTP にも依存しない純関数（入力・出力ともプレーンオブジェクト）に閉じ込めました。<code>src/services/*.js</code> がマスタと申請を読み出してエンジンに渡し、結果を INSERT／UPDATE します。<code>src/api/*.js</code> は入力の取り出しと services 呼出しだけを行う薄い層です。</div></div>
+<div class="row"><div>不採用案と理由</div><div>SQL の中で候補者を解決する（部門長を JOIN で引く等）案は、「保存前のテスト実行」「提出前のルートプレビュー」「未保存テンプレートのプレビュー」を同じロジックで動かすことができず、二重実装になります。純関数にしたことで、提出（<code>reports.submit</code>）・プレビュー（<code>reports.previewRoute</code>）・ルートテスト（<code>approvals.testRoute</code>）・シード（<code>seed-samples.js</code>）が同じ <code>buildTasks()</code> を通り、単体テスト（<code>tests/approval-engine.test.js</code> 等）も DB なしで書けます。</div></div>
+</div>
+
+<div class="decision">
+<h4>3.4 <code>route_snapshot_json</code> と候補者スナップショット（委任も提出時にスナップショット）</h4>
+<div class="row"><div>採用案</div><div>提出時にルート定義を <code>expense_reports.route_snapshot_json</code> に写し、候補者を <code>approval_task_candidates</code> に固定します。委任も提出時点の委任先を本来の候補者の行の <code>delegate_user_id</code>（DB v2 で追加）に保存し、承認操作はこの列だけを見ます。以後にルート・部門長・ロール・委任設定を変更しても進行中の申請には影響しません。</div></div>
+<div class="row"><div>不採用案と理由</div><div>承認のたびにマスタから候補者を再解決する案（<code>users.delegate_user_id</code> をその都度参照する案を含む）は、部門長交代や委任期間の満了で「誰が承認できたのか」が後から追えなくなり、監査上の説明責任を果たせません。また、v1.2 までの「承認時に <code>users.delegate_user_id</code> を参照する」実装は、提出後に委任を設定・変更するだけで ALL ステップを 1 人で完了できる抜け道になり得たため、v1.3 でスナップショット方式に統一しました（6.6 の後発変更は <code>affected_tasks</code> の警告と代理承認で救済します）。</div></div>
+</div>
+
+<div class="decision">
+<h4>3.5 明細別の内税計算（FLOOR 既定）と集約時の再計算禁止</h4>
+<div class="row"><div>採用案</div><div>税額は明細ごとに <code>util.calcTax()</code>（<code>n = amount × rate</code>、<code>d = 100 + rate</code>、FLOOR は <code>trunc(n / d)</code>、ROUND は <code>trunc((2n + d) / (2d))</code>、控除割合 &lt; 100 なら同じ丸めで二段階）で求め、<code>expense_lines.tax_amount</code> に保存します。仕訳エンジンは GROSS = Σamount、NET = Σ(amount − tax_amount)、TAX = Σtax_amount の合算のみを行い、いかなる集約単位でも再計算・再丸めをしません。よって <code>ΣNET + ΣTAX = ΣGROSS</code> が恒等的に成立し、貸借は構造的に一致します。</div></div>
+<div class="row"><div>不採用案と理由</div><div>グループ合算額から税抜額を割り戻す案（例: 15,000 × 100 ÷ 110 = 13,636）は、明細別計算（9,091 + 4,546 = 13,637）と 1 円ずれ、仮払消費税行（1,363）と合わせると貸方 15,000 に対して 1 円の不一致を生みます。領収書記載の税額を優先する要件（手入力 <code>tax_amount</code>）とも整合しないため、テンプレート側に丸め設定を置かない設計にしました。CEIL は帳簿の積上げ計算で認められないため選択肢に含めていません。</div></div>
+</div>
+
+<div class="decision">
+<h4>3.6 仕訳の確定取消（CANCELLED）と反対仕訳（REVERSED）の二本立て</h4>
+<div class="row"><div>採用案</div><div>未出力の確定仕訳（<code>CONFIRMED</code>）は <code>POST /api/journals/:id/cancel</code> で <code>CANCELLED</code> にし、<code>entry_no</code> は保持します。CSV 出力済み（<code>EXPORTED</code>）の仕訳は <code>POST /api/journals/:id/reverse</code> で全行の DR/CR を反転した新仕訳を <code>CONFIRMED</code> で作成し、元を <code>REVERSED</code> にします。どちらも申請状態を <code>APPROVED</code>（承認仕訳）／<code>JOURNALIZED</code>（支払仕訳）へ巻き戻し、支払仕訳が残る承認仕訳の取消は 409 <code>PAYMENT_EXISTS</code> で拒否します。</div></div>
+<div class="row"><div>不採用案と理由</div><div>確定済みを <code>DRAFT</code> に戻して直す案は、採番済みの番号が消えて欠番になるか、出力済みの CSV と DB が食い違います。逆に「常に反対仕訳」にすると、まだ会計ソフトに渡していない仕訳まで 2 伝票に膨らみます。会計ソフト側の運用（未出力なら破棄、出力済みなら赤伝）に合わせて二本立てにしました。</div></div>
+</div>
+
+<div class="decision">
+<h4>3.7 Vanilla JS の SPA と CSP</h4>
+<div class="row"><div>採用案</div><div><code>public/index.html</code> が読み込む外部リソースは <code>&lt;link rel="stylesheet" href="/styles.css"&gt;</code> と <code>&lt;script type="module" src="/js/app.js"&gt;</code> の 2 つだけ（他は meta・<code>data:</code> URI の favicon・<code>&lt;noscript&gt;</code>）で、画面は <code>public/js/pages/*.js</code> が <code>ui.el()</code>（<code>textContent</code> ベース）で組み立てます。サーバは <code>Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; …</code> を全応答に付け、インライン script／style・<code>on*=</code> 属性・外部リソースを構造的に禁止します。ルート定義・テンプレート定義の検証（<code>public/js/shared/validate-*.mjs</code>）はブラウザとサーバで同じファイルを import します。</div></div>
+<div class="row"><div>不採用案と理由</div><div>React / Vue 等のフレームワークはビルド工程かランタイム CDN のどちらかが必要になり、依存ゼロ・オフライン動作と両立しません。サーバサイドレンダリング（テンプレートエンジン）は、明細グリッドの動的計算やモーダルの多い画面に対して JS 量が減らないうえ、XSS 対策の責任範囲が広がります。SPA + 厳格な CSP の組合せが、依存ゼロのまま XSS 面を最小化できる構成と判断しました。</div></div>
+</div>
+
+<!-- ================================================================ -->
+<h2 id="s4">4. システム構成</h2>
+
+<h3>4.1 アーキテクチャ</h3>
+<p>ブラウザ上の SPA が <code>/api/*</code> を JSON で呼び出し、Node.js プロセス内のルータ → API ハンドラ → services → 純関数エンジンの順に処理して、単一の SQLite ファイルに読み書きします。静的ファイル（<code>public/</code>）も同じプロセスが配信します。</p>
+<figure>
+<svg viewBox="0 0 1000 450" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,'Yu Gothic UI',Meiryo,sans-serif" font-size="12">
+<defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<!-- browser -->
+<rect x="20" y="30" width="290" height="370" rx="6" fill="#f3f7fc" stroke="#1f5fa6" stroke-width="1.5"/>
+<text x="165" y="52" text-anchor="middle" font-size="13" font-weight="bold" fill="#1f5fa6">ブラウザ（Edge）— Vanilla JS SPA</text>
+<rect x="40" y="66" width="250" height="44" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="165" y="84" text-anchor="middle">public/js/app.js</text>
+<text x="165" y="101" text-anchor="middle" font-size="11">起動・hash ルータ・ナビ・認可の出し分け</text>
+<rect x="40" y="122" width="250" height="56" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="165" y="140" text-anchor="middle">public/js/core/</text>
+<text x="165" y="157" text-anchor="middle" font-size="11">api.js（fetch ラッパ）/ router.js / ui.js / store.js</text>
+<text x="165" y="172" text-anchor="middle" font-size="11">X-Requested-With 付与・401/409 共通処理</text>
+<rect x="40" y="190" width="250" height="56" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="165" y="208" text-anchor="middle">public/js/pages/*.js</text>
+<text x="165" y="225" text-anchor="middle" font-size="11">login / dashboard / reports* / approvals /</text>
+<text x="165" y="240" text-anchor="middle" font-size="11">accounting* / admin* / admin-routes / admin-templates</text>
+<rect x="40" y="258" width="250" height="56" rx="4" fill="#fdebd3" stroke="#b26a00" stroke-dasharray="4 2"/>
+<text x="165" y="276" text-anchor="middle">public/js/shared/validate-*.mjs</text>
+<text x="165" y="293" text-anchor="middle" font-size="11">validateRoute / validateTemplate</text>
+<text x="165" y="308" text-anchor="middle" font-size="11">（ブラウザとサーバの双方から import）</text>
+<rect x="40" y="326" width="250" height="40" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="165" y="343" text-anchor="middle">index.html / styles.css</text>
+<text x="165" y="358" text-anchor="middle" font-size="11">インライン script / style なし（CSP）</text>
+<text x="165" y="388" text-anchor="middle" font-size="11" fill="#555">Cookie: ewf_session（HttpOnly / SameSite=Lax）</text>
+<!-- http arrows -->
+<line x1="310" y1="150" x2="378" y2="150" stroke="#333" stroke-width="1.5" marker-end="url(#ar1)"/>
+<text x="344" y="140" text-anchor="middle" font-size="11">HTTP JSON</text>
+<text x="344" y="166" text-anchor="middle" font-size="11">/api/*</text>
+<line x1="378" y1="100" x2="310" y2="100" stroke="#333" stroke-width="1.5" marker-end="url(#ar1)"/>
+<text x="344" y="90" text-anchor="middle" font-size="11">静的配信</text>
+<!-- server -->
+<rect x="380" y="30" width="600" height="370" rx="6" fill="#f8faf6" stroke="#2e7d32" stroke-width="1.5"/>
+<text x="680" y="52" text-anchor="middle" font-size="13" font-weight="bold" fill="#2e7d32">Node.js プロセス（node server.js）— 127.0.0.1:8787</text>
+<rect x="400" y="66" width="560" height="40" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="680" y="83" text-anchor="middle">server.js: 版検査 → 設定読込 → openDb / initDatabase → API 登録 → listen</text>
+<text x="680" y="99" text-anchor="middle" font-size="11">静的配信（MIME 固定・パス検査）・セキュリティヘッダ（CSP 等）・EADDRINUSE・SIGINT 終了処理</text>
+<rect x="400" y="118" width="560" height="40" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="680" y="135" text-anchor="middle">src/router.js: Host 検証 → X-Requested-With → Sec-Fetch-Site → ルート解決</text>
+<text x="680" y="151" text-anchor="middle" font-size="11">→ セッション検証（ctx.user）→ 権限判定（401/403 + 監査）→ JSON ボディ読取 → ハンドラ → 応答</text>
+<rect x="400" y="170" width="560" height="40" rx="4" fill="#fdebd3" stroke="#b26a00"/>
+<text x="680" y="187" text-anchor="middle">src/api/*.js（薄いハンドラ）: auth / masters / dashboard / reports / approvals / journals / admin</text>
+<text x="680" y="203" text-anchor="middle" font-size="11">register(router) でパス・auth を宣言し services を呼ぶだけ</text>
+<rect x="400" y="222" width="370" height="60" rx="4" fill="#fdebd3" stroke="#b26a00"/>
+<text x="585" y="240" text-anchor="middle">src/services/*.js（業務ロジック・同期）</text>
+<text x="585" y="257" text-anchor="middle" font-size="11">reports / approvals / journals / admin</text>
+<text x="585" y="273" text-anchor="middle" font-size="11">ctx = { db, tx, user, ip, now }。tx() 内で INSERT/UPDATE と audit()</text>
+<rect x="790" y="222" width="170" height="60" rx="4" fill="#fdebd3" stroke="#b26a00" stroke-dasharray="4 2"/>
+<text x="875" y="240" text-anchor="middle">src/engines/*.js（純関数）</text>
+<text x="875" y="257" text-anchor="middle" font-size="11">approval.js / journal.js</text>
+<text x="875" y="273" text-anchor="middle" font-size="11">DB・HTTP に依存しない</text>
+<line x1="770" y1="252" x2="788" y2="252" stroke="#333" stroke-width="1.5" marker-end="url(#ar1)"/>
+<rect x="400" y="294" width="370" height="60" rx="4" fill="#ececec" stroke="#555"/>
+<text x="585" y="312" text-anchor="middle">src/db.js: openDb（PRAGMA）/ tx() / migrate（user_version）/ initDatabase（シード）</text>
+<text x="585" y="329" text-anchor="middle" font-size="11">共通部品: src/util.js（bind / HttpError / calcTax / 採番 / csvText / audit）</text>
+<text x="585" y="345" text-anchor="middle" font-size="11">src/auth.js（scrypt / セッション / ログインガード）・src/refs.js（JSON 参照検索）</text>
+<!-- sqlite -->
+<path d="M800,306 a75,10 0 1,0 150,0 a75,10 0 1,0 -150,0 v66 a75,10 0 0,0 150,0 v-66" fill="#ececec" stroke="#555"/>
+<text x="875" y="340" text-anchor="middle">data/expense.db</text>
+<text x="875" y="356" text-anchor="middle" font-size="11">SQLite（WAL）+ -wal / -shm</text>
+<line x1="770" y1="324" x2="798" y2="324" stroke="#333" stroke-width="1.5" marker-end="url(#ar1)"/>
+<!-- vertical arrows -->
+<line x1="680" y1="106" x2="680" y2="116" stroke="#333" stroke-width="1.5" marker-end="url(#ar1)"/>
+<line x1="680" y1="158" x2="680" y2="168" stroke="#333" stroke-width="1.5" marker-end="url(#ar1)"/>
+<line x1="585" y1="210" x2="585" y2="220" stroke="#333" stroke-width="1.5" marker-end="url(#ar1)"/>
+<line x1="585" y1="282" x2="585" y2="292" stroke="#333" stroke-width="1.5" marker-end="url(#ar1)"/>
+<!-- seed -->
+<text x="680" y="378" text-anchor="middle" font-size="11" fill="#555">src/seed.js（マスタ）→ src/seed-samples.js（サンプル申請。services 経由で投入）は新規 DB のときのみ実行</text>
+<!-- legend -->
+<rect x="20" y="416" width="14" height="14" fill="#dbe7f5" stroke="#1f5fa6"/><text x="40" y="428">ブラウザ側</text>
+<rect x="120" y="416" width="14" height="14" fill="#e3f2e1" stroke="#2e7d32"/><text x="140" y="428">HTTP・ルータ層</text>
+<rect x="250" y="416" width="14" height="14" fill="#fdebd3" stroke="#b26a00"/><text x="270" y="428">業務層（破線 = 純関数・共有）</text>
+<rect x="450" y="416" width="14" height="14" fill="#ececec" stroke="#555"/><text x="470" y="428">データアクセス・永続化</text>
+<line x1="640" y1="423" x2="680" y2="423" stroke="#333" stroke-width="1.5" marker-end="url(#ar1)"/><text x="690" y="428">呼出し・データの流れ</text>
+</svg>
+<figcaption>図 4-1 アーキテクチャ全体図（ブラウザ SPA ↔ server.js / router ↔ api / services / engines ↔ SQLite）</figcaption>
+</figure>
+
+<h3>4.2 ディレクトリ構成と各ファイルの役割</h3>
+<table class="small">
+<thead><tr><th style="width:32%">ファイル</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td><code>start.cmd</code> / <code>reset.cmd</code></td><td>ダブルクリック起動（<code>chcp 65001</code> → <code>node --disable-warning=ExperimentalWarning server.js</code>）/ デモ初期化（<code>server.js --reset-demo</code>）。いずれも末尾 <code>pause</code></td></tr>
+<tr><td><code>package.json</code></td><td><code>"type": "module"</code>、<code>engines.node &gt;=22.16</code>、<code>scripts</code>（start / test / reset）のみ。依存なし</td></tr>
+<tr><td><code>config.json</code></td><td>設定（4.4 節）。省略可</td></tr>
+<tr><td><code>server.js</code></td><td>エントリ。Node 版検査、<code>TZ</code> 設定、<code>loadConfig()</code>、<code>startServer(overrides)</code>（DB 初期化 → <code>Router</code> 生成 → <code>src/api/*.js</code> を動的 import して <code>register(router)</code> → listen）、静的配信 <code>serveStatic()</code>、セキュリティヘッダ、<code>--reset-demo</code>、SIGINT / SIGTERM で <code>wal_checkpoint(TRUNCATE)</code> → <code>close()</code>。直接実行時のみ <code>main()</code> を起動し、テストは <code>startServer({ port: 0, dataDir, openBrowser: false })</code> で in-process 起動</td></tr>
+<tr><td><code>src/db.js</code></td><td><code>openDb(dbPath)</code>（<code>PRAGMA journal_mode=WAL; synchronous=NORMAL; busy_timeout=5000; foreign_keys=ON</code> を適用し <code>foreign_keys=1</code> を assert。<code>db.tx / run / get / all</code> を付与）、<code>migrations = [SQL_V1, SQL_V2]</code> と <code>migrate(db)</code>、<code>initDatabase(db, {demoMode, seedSamples})</code></td></tr>
+<tr><td><code>src/util.js</code></td><td><code>nowIso / today</code>、<code>bind()</code>（undefined→null、boolean→1n/0n、整数→BigInt、Date→ISO）、<code>HttpError / HttpResponse / validationError / notFound</code>、<code>readJsonBody</code>（1 MiB・Content-Type・構文）、検証ヘルパ、<code>calcTax</code>、<code>fiscalYear / nextSequence / formatReportNo / formatEntryNo</code>、<code>csvText</code>、<code>audit</code>、<code>paginate</code></td></tr>
+<tr><td><code>src/auth.js</code></td><td>scrypt ハッシュ（<code>hashPassword / hashPasswordSync / verifyPassword / verifyDummyPassword</code>）、<code>passwordPolicy</code>、<code>generatePassword</code>、ログインガード（<code>loginGuard</code> Map、<code>recordLoginFailure / lockRemainingSec / sweepLoginGuard</code>）、セッション（<code>createSession / verifySession / deleteSession* / cleanupSessions</code>）、Cookie の parse / serialize、<code>buildUserContext / loadUser / hasRole / hasAnyRole</code></td></tr>
+<tr><td><code>src/router.js</code></td><td><code>Router</code>（<code>add / get / post / put / del</code>、<code>match</code>、<code>handle</code>）。共通ミドルウェア 9 段（4.1 図）、<code>isHostAllowed</code>、<code>sendJson / sendError</code>、戻り値の解釈（JSON / <code>HttpResponse</code> / Buffer / 204）</td></tr>
+<tr><td><code>src/refs.js</code></td><td><code>findJsonRefs(db, kind, id)</code>: <code>json_each / json_extract</code> で <code>approval_routes.condition_json / steps_json</code> と <code>journal_templates.lines_json</code> 内のマスタ参照を走査（有効な定義のみ）</td></tr>
+<tr><td><code>src/engines/approval.js</code></td><td>承認エンジン（純関数）: <code>matchCondition / selectRoute / compareRoutes / resolveManager / departmentAncestors / buildTasks / isAllModeComplete / shouldSkipSameApprover / normalizeRoute / normalizeSteps / withinPeriod / indexMasters</code></td></tr>
+<tr><td><code>src/engines/journal.js</code></td><td>仕訳エンジン（純関数）: <code>generateJournal / effectiveGroupKeys / lineMatchesFilter / resolveEntryDate / aggregateValue / dateRange / formatAmount</code>。<code>validate-template.mjs</code> の <code>completeLineRule / expandTemplate / parseLinesJson</code> を import</td></tr>
+<tr><td><code>src/services/reports.js</code></td><td>申請: <code>create / update / remove / get / list / submit / withdraw / cancel / copy / previewRoute / detail / canView / normalizeLines / myReportsSummary</code> ほか（<code>loadEngineMasters / loadRoutes / buildSubject / insertHistory</code> は approvals からも利用）</td></tr>
+<tr><td><code>src/services/approvals.js</code></td><td>承認: <code>inbox / inboxCount / history / act（承認・却下・差戻し・委任・代理）/ listAdminTasks / testRoute</code>。内部関数 <code>advance()</code>（次ステップへ進める・⑥ 再評価）、<code>approvedUserIds()</code></td></tr>
+<tr><td><code>src/services/journals.js</code></td><td>仕訳: <code>pendingReports / templates / preview / generate / list / get / update / confirm / cancel / reverse / remove / exportCsv / paymentInfo / loadReportLines</code>。内部関数 <code>advanceReport()</code>（確定時の申請遷移・AUTO_PAID）、<code>rollbackReport()</code>（巻き戻し・PAYMENT_EXISTS）。定数 <code>CSV_COLUMNS</code>、<code>MAX_JOURNAL_LINES=1000</code></td></tr>
+<tr><td><code>src/services/admin.js</code></td><td>管理: 9 マスタの <code>list / get / create / update / remove</code>（内部でルート・テンプレートは <code>validateRoute / validateTemplate</code> を通す）、<code>listUsers / createUser / updateUser / disableUser / resetPassword / affectedTasks</code>、<code>getSettings / updateSettings</code>、<code>auditLogs</code>、<code>backup</code>。定数 <code>MASTER_KEYS / SETTING_KEYS / AUDIT_ACTIONS</code></td></tr>
+<tr><td><code>src/api/auth.js</code> ほか 6 ファイル</td><td>API ハンドラ（10 章）。<code>register(router)</code> をエクスポート。<code>auth.js</code> のみログイン処理（ガード・ダミー scrypt・固定化対策）をハンドラ内に持つ</td></tr>
+<tr><td><code>src/seed.js</code> / <code>src/seed-samples.js</code></td><td>デモマスタ（部門・ユーザー 9・科目 14・税区分 6・区分 8・支払方法 3・ルート 4・テンプレート 4・設定）/ サンプル申請 12 件（services の <code>create → submit → act → generate → confirm</code> を <code>ctx.now</code> を過去日時にして呼ぶ）</td></tr>
+<tr><td><code>public/index.html</code> / <code>styles.css</code></td><td>SPA の入口（外部参照は <code>&lt;link rel="stylesheet"&gt;</code> と <code>&lt;script type="module"&gt;</code> のみ。インライン script / style なし）/ 全画面共通 CSS（印刷用 <code>@media print</code> とレスポンシブ分岐 1,100 / 900 / 768px を含む）</td></tr>
+<tr><td><code>public/js/app.js</code></td><td>起動（<code>GET /api/auth/me</code> → 401 なら <code>#/login</code>）、ヘッダ・ナビ（<code>NAV_ITEMS / ADMIN_MENU</code>）、ページ <code>routes</code> の登録と <code>dispatch()</code>（認可判定・<code>must_change_password</code> ガード・モーダル全閉・<code>isCurrent</code>）</td></tr>
+<tr><td><code>public/js/core/</code></td><td><code>api.js</code>（<code>api.get/post/put/del/download</code>、<code>ApiError</code>、401 → login、409 トースト）、<code>router.js</code>（<code>parseHash / buildHash / Router</code>）、<code>ui.js</code>（<code>el / table / createForm / modal / toast / stepper / badge</code> と表示名辞書）、<code>store.js</code>（ユーザー・マスタキャッシュ・lookup）</td></tr>
+<tr><td><code>public/js/pages/</code></td><td><code>login / dashboard / account</code>（F0）、<code>reports.js</code>（<code>reports-list / reports-edit / reports-detail / reports-common</code>）、<code>approvals.js</code>、<code>accounting.js</code>（<code>accounting-journal / accounting-shared</code>）、<code>admin.js</code>（<code>admin-common / admin-users / admin-masters / admin-tasks / admin-audit / admin-settings</code>）、<code>admin-routes.js</code> / <code>admin-templates.js</code>（<code>admin-design-shared</code>）</td></tr>
+<tr><td><code>public/js/shared/</code></td><td><code>validators.mjs</code>（バレル）→ <code>validate-route.mjs</code>（<code>validateRoute</code>）/ <code>validate-template.mjs</code>（<code>validateTemplate</code>、列挙値、<code>completeLineRule</code>、<code>expandTemplate</code>）。DOM / fs / sqlite を参照しない</td></tr>
+<tr><td><code>tests/</code></td><td>12 本の <code>*.test.js</code>（12 章）と <code>helpers.js</code>（<code>startTestServer / makeClient</code>）、<code>frontend-dom.js</code>（画面テスト用の最小 DOM シム）</td></tr>
+<tr><td><code>tools/</code></td><td><code>screenshot.mjs</code> / <code>capture-docs.mjs</code>（ヘッドレス Edge で <code>docs/img/</code> を再取得）/ <code>export-pdf.mjs</code>（本書・解説書の PDF 化）。任意</td></tr>
+<tr><td><code>data/</code></td><td>実行時生成。<code>expense.db</code>（+ <code>-wal</code> / <code>-shm</code>）、<code>backup-YYYYMMDD-HHmmss.db</code></td></tr>
+<tr><td><code>docs/</code></td><td><code>SPEC.md</code>、本書、解説書、<code>test-result.txt</code>、<code>img/</code>（画面キャプチャ 28 枚）、<code>dev/</code>（実装メモ）</td></tr>
+</tbody>
+</table>
+
+<h3>4.3 起動シーケンス</h3>
+<ol>
+<li><strong>Node 版検査</strong>（<code>server.js</code> 冒頭）: <code>process.versions.node</code> が v22.16 未満なら「Node.js v22.16 以上が必要です（現在: vXX）」を表示して <code>exit(1)</code>。続けて <code>await import('node:sqlite')</code> を試み、失敗（旧版・<code>--no-experimental-sqlite</code>）も同じ趣旨の日本語メッセージで終了します。ESM では静的 import が本体より先に評価されるため、<code>src/db.js</code> 等は検査後に動的 import します。</li>
+<li><strong>設定の解決</strong> <code>loadConfig(overrides)</code>: 既定値 ← <code>config.json</code> ← 環境変数 <code>EWF_*</code> ← <code>overrides</code> の順に上書き。<code>dataDir</code> は <code>server.js</code> の所在基準で絶対パス化し、<code>dbPath = dataDir/expense.db</code>、<code>publicDir</code> を決めます。<code>port</code> の範囲外・<code>config.json</code> の構文エラーは例外です。</li>
+<li><strong>DB オープンと初期化</strong>: <code>fs.mkdirSync(dataDir, {recursive:true})</code> → <code>openDb()</code>（PRAGMA 適用・FK assert）→ <code>initDatabase()</code>: <code>migrate()</code> で <code>user_version</code> を最新（2）まで進め、<code>users</code> が 0 件なら 1 つの <code>tx()</code> 内で <code>seedMasters()</code> → <code>seedSamples()</code>（<code>demoMode && seedSamples</code> のとき）を実行。<code>demoMode=false</code> の新規 DB では admin のみ作成し、初期パスワードを標準出力に 1 回表示します。</li>
+<li><strong>ルータ生成と API 登録</strong>: <code>new Router({db, tx: db.tx, config, log})</code> → <code>API_MODULES = ['auth','masters','dashboard','reports','approvals','journals','admin']</code> の順に <code>import('./src/api/&lt;name&gt;.js')</code> して <code>register(router)</code>。ファイルが無いモジュールは警告してスキップします。ルート照合は登録順に行うため、同一ファイル内でも固定パスを <code>:id</code> より先に <code>add()</code> します（例: <code>api/journals.js</code> は <code>/api/journals/templates</code> を <code>/api/journals/:id</code> より前に登録）。</li>
+<li><strong>HTTP サーバ</strong>: <code>http.createServer()</code>。全応答にセキュリティヘッダを付与し、<code>/api</code> 配下は <code>router.handle()</code>、それ以外は Host 検証の上 <code>serveStatic()</code>。<code>keepAliveTimeout=5000</code>。<code>listen(port, host)</code> に失敗し <code>EADDRINUSE</code> なら「ポート 8787 は使用中です。config.json の port を変更してください」で終了します。</li>
+<li><strong>READY</strong>: <code>READY http://localhost:&lt;port&gt;</code> を出力し、<code>openBrowser=true</code> なら <code>child_process.exec('start "" "http://localhost:&lt;port&gt;"')</code> でブラウザを開きます。</li>
+<li><strong>終了</strong>: <code>SIGINT</code> / <code>SIGTERM</code> で <code>server.close()</code> → <code>PRAGMA wal_checkpoint(TRUNCATE)</code> → <code>db.close()</code>（3 秒でタイムアウト強制終了）。</li>
+<li><strong><code>--reset-demo</code></strong>: <code>removeDbFiles()</code> で <code>expense.db</code> / <code>-wal</code> / <code>-shm</code> を削除 → 再オープン → <code>initDatabase()</code> → チェックポイント → <code>close()</code> → 「デモデータを初期化しました」で <code>exit(0)</code>。削除できない（サーバ稼働中）・再シードされなかった場合は「初期化に失敗しました: …」で <code>exit(1)</code>。サーバは起動しません。</li>
+</ol>
+
+<h3>4.4 設定（config.json / 環境変数）</h3>
+<p>優先順位は <code>startServer(overrides)</code> &gt; 環境変数 &gt; <code>config.json</code> &gt; 既定値（<code>server.js DEFAULT_CONFIG</code>）です。項目の一覧は付録 C にまとめ、ここでは要点のみ示します。</p>
+<pre><code>{ "host": "127.0.0.1", "port": 8787, "dataDir": "data", "sessionHours": 12,
+  "cookieSecure": false, "allowedHosts": ["localhost", "127.0.0.1", "[::1]"],
+  "openBrowser": true, "demoMode": true }</code></pre>
+<ul>
+<li>環境変数: <code>EWF_PORT</code> / <code>EWF_HOST</code> / <code>EWF_DATA_DIR</code> / <code>EWF_OPEN_BROWSER=0|1</code> / <code>EWF_DEMO=0|1</code>（<code>0 / false / no / off</code> を偽と解釈）。</li>
+<li>他 PC から使う場合は <code>host</code> を <code>0.0.0.0</code> にし、<code>allowedHosts</code> に接続に使うホスト名／IP を追加します。その際は全デモパスワードの変更か <code>demoMode=false</code> での運用が前提です（README 7 章）。</li>
+<li>内部オプション（テスト用。SPEC 外）: <code>log</code>（1 行アクセスログ）、<code>seedSamples</code>（新規 DB でサンプル申請を投入するか）。</li>
+</ul>
+
+<!-- ================================================================ -->
+<h2 id="s5">5. 画面設計</h2>
+
+<h3>5.1 画面一覧</h3>
+<p>画面は hash ルーティング（<code>public/js/core/router.js</code>）で切り替えます。「ロール」は <code>routes[].auth</code> の値で、ナビの出し分けに使うだけであり、認可は常に API 側で再判定されます（11 章）。</p>
+<table class="small">
+<thead><tr><th style="width:24%">hash</th><th style="width:16%">画面名</th><th style="width:10%">ロール</th><th style="width:20%">モジュール</th><th>主な機能</th></tr></thead>
+<tbody>
+<tr><td><code>#/login</code></td><td>ログイン</td><td>public</td><td><code>pages/login.js</code></td><td>ID / パスワード。<code>GET /api/auth/config</code> の <code>demo_accounts</code> をヒント表示（クリックで転記）。429 ロックの秒読み。<code>?next=</code> でログイン後に復帰</td></tr>
+<tr><td><code>#/</code></td><td>ダッシュボード</td><td>user</td><td><code>pages/dashboard.js</code></td><td>要対応ブロック（差戻し / 取下げ / 下書き件数 → <code>#/reports?status=</code>）、自分の申請の状態別件数カード、承認待ち件数、最近の申請 5 件、（経理）仕訳待ち / 支払待ち / 未確定仕訳の 3 カード（→ <code>#/accounting?tab=</code>）</td></tr>
+<tr><td><code>#/reports</code></td><td>申請一覧</td><td>user</td><td><code>pages/reports-list.js</code></td><td>状態フィルタ・検索・<code>scope=mine|all</code>（all は経理・管理者）・ページング・新規作成。空状態「申請はありません」</td></tr>
+<tr><td><code>#/reports/new</code><br><code>#/reports/:id/edit</code></td><td>申請作成 / 編集</td><td>user</td><td><code>pages/reports-edit.js</code></td><td>ヘッダ（件名・目的・申請部門は表示のみ）+ 明細グリッド（1 明細 = 2 段: 上段 日付・経費区分・支払方法・税区分・金額・税額 / 下段 負担部門・適格請求書・支払先・摘要・インボイス登録番号）。税額の自動計算と手入力差分表示、経過措置税区分の提案、承認ルートプレビュー → 提出 / 再提出、差戻し・取下げバナー、保存の多重送信防止</td></tr>
+<tr><td><code>#/reports/:id</code><br><code>?task_id=N</code></td><td>申請詳細</td><td>user</td><td><code>pages/reports-detail.js</code></td><td>明細、ステッパー（round ごと。済 / 現在 / 待ち / スキップ / 取消、候補者名、ALL の n/m、代理表示）、履歴タイムライン、仕訳カード、<code>requires_payment</code>、操作ボタン（<code>can.*</code> で出し分け: 提出 / 取下げ / 取消 / 複製 / 削除）。<code>?task_id=</code> 付きで承認操作パネル（承認 / 却下 / 差戻し。候補外 ADMIN は被代理者選択）</td></tr>
+<tr><td><code>#/approvals</code><br><code>?tab=inbox|history</code></td><td>承認</td><td>user</td><td><code>pages/approvals.js</code></td><td>承認待ち（金額・ステップ位置 seq/total・ALL 進捗・再提出バッジ・経過日数。行から <code>#/reports/:id?task_id=</code>、クイック操作はコメントダイアログ）/ 処理済。空状態「現在、承認待ちの申請はありません」</td></tr>
+<tr><td><code>#/accounting</code><br><code>?tab=pending|payment|journals|export</code></td><td>経理</td><td>ACCOUNTING</td><td><code>pages/accounting.js</code></td><td>仕訳待ち / 支払待ち（「仕訳作成」→ モーダル: event 自動・テンプレート選択・計上日（TODAY のみ）・プレビュー・作成。「下書きあり」→ 開く）/ 仕訳一覧（状態・種別・期間・検索）/ CSV出力（期間・状態・<code>mark_exported</code>）</td></tr>
+<tr><td><code>#/accounting/journals/:id</code></td><td>仕訳詳細</td><td>ACCOUNTING</td><td><code>pages/accounting-journal.js</code></td><td>DRAFT の行編集（科目・部門・税区分・税計算区分・相手先・金額・摘要、行の追加 / 削除）、貸借合計と差額、保存 / 確定 / 確定取消 / 反対仕訳 / 破棄</td></tr>
+<tr><td><code>#/admin/users</code> <code>departments</code> <code>accounts</code> <code>tax-codes</code> <code>categories</code> <code>payment-methods</code> <code>roles</code></td><td>マスタ管理</td><td>ADMIN</td><td><code>pages/admin-users.js</code><br><code>pages/admin-masters.js</code></td><td>一覧（無効を含む）・作成 / 編集モーダル・無効化 / 有効化・削除（409 <code>IN_USE</code> は参照一覧を表示）。ユーザーは委任設定・パスワード初期化・無効化時の <code>affected_tasks</code> 警告・<code>LAST_ADMIN</code></td></tr>
+<tr><td><code>#/admin/routes</code> <code>/new</code> <code>/:id</code></td><td>承認ルート設計</td><td>ADMIN</td><td><code>pages/admin-routes.js</code></td><td>一覧 + 編集（条件チップ選択、ステップ表の追加 / 削除 / 並替、既定値を明示）。<code>validateRoute</code> による入力都度の定義チェック、保存前テスト実行（未保存定義を送信。<code>shadowed_by</code> 警告）、JSON 入出力、複製（<code>?copy=</code>）</td></tr>
+<tr><td><code>#/admin/templates</code> <code>/new</code> <code>/:id</code></td><td>仕訳テンプレート設計</td><td>ADMIN</td><td><code>pages/admin-templates.js</code></td><td>一覧 + 編集（行ルール表、フィルタモーダル、雛形）。<code>validateTemplate</code> による定義チェック、承認済申請を選んで保存前プレビュー（不一致時はヒント・差額内訳）、JSON 入出力、複製</td></tr>
+<tr><td><code>#/admin/approval-tasks</code></td><td>進行中タスク</td><td>ADMIN</td><td><code>pages/admin-tasks.js</code></td><td>PENDING タスク一覧（申請 No・ステップ名・候補者名・無効ユーザー警告）。代理承認 / 却下 / 差戻し（被代理者選択 + コメント必須）</td></tr>
+<tr><td><code>#/admin/audit</code></td><td>監査ログ</td><td>ADMIN</td><td><code>pages/admin-audit.js</code></td><td>期間・ユーザー・action・対象種別 / ID・キーワードで絞り込み。<code>detail</code> を折り畳み表示</td></tr>
+<tr><td><code>#/admin/settings</code>（<code>#/admin/backup</code> も同一画面）</td><td>設定</td><td>ADMIN</td><td><code>pages/admin-settings.js</code></td><td>会社名・税丸め・年度開始月・少額特例・デモヒント表示、バックアップ（<code>VACUUM INTO</code>）</td></tr>
+<tr><td><code>#/account</code></td><td>アカウント</td><td>user</td><td><code>pages/account.js</code></td><td>パスワード変更、自分のロール / 部門 / 部門長である部門 / 委任設定の確認。<code>must_change_password=1</code> のときは他画面を表示しない</td></tr>
+</tbody>
+</table>
+
+<h3>5.2 画面遷移図</h3>
+<figure>
+<svg viewBox="0 0 1000 540" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,'Yu Gothic UI',Meiryo,sans-serif" font-size="12">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<!-- login -->
+<rect x="30" y="30" width="150" height="46" rx="6" fill="#ececec" stroke="#555"/>
+<text x="105" y="49" text-anchor="middle" font-weight="bold">#/login</text><text x="105" y="66" text-anchor="middle" font-size="11">ログイン（公開）</text>
+<!-- dashboard -->
+<rect x="400" y="30" width="200" height="46" rx="6" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="500" y="49" text-anchor="middle" font-weight="bold">#/ ダッシュボード</text><text x="500" y="66" text-anchor="middle" font-size="11">要対応・件数カード・最近の申請</text>
+<!-- account -->
+<rect x="820" y="30" width="150" height="46" rx="6" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="895" y="49" text-anchor="middle" font-weight="bold">#/account</text><text x="895" y="66" text-anchor="middle" font-size="11">パスワード変更</text>
+<line x1="180" y1="53" x2="398" y2="53" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="289" y="45" text-anchor="middle" font-size="11">ログイン成功（?next= があれば復帰）</text>
+<line x1="600" y1="53" x2="818" y2="53" stroke="#333" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#ar2)"/>
+<text x="709" y="45" text-anchor="middle" font-size="11">must_change_password=1 は強制</text>
+<!-- reports -->
+<rect x="60" y="140" width="170" height="46" rx="6" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="145" y="159" text-anchor="middle" font-weight="bold">#/reports</text><text x="145" y="176" text-anchor="middle" font-size="11">申請一覧（?status= ?scope=）</text>
+<rect x="60" y="250" width="170" height="46" rx="6" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="145" y="269" text-anchor="middle" font-weight="bold">#/reports/new · /:id/edit</text><text x="145" y="286" text-anchor="middle" font-size="11">申請作成 / 編集（明細グリッド）</text>
+<rect x="330" y="250" width="200" height="46" rx="6" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="430" y="269" text-anchor="middle" font-weight="bold">#/reports/:id</text><text x="430" y="286" text-anchor="middle" font-size="11">申請詳細（?task_id= で承認操作）</text>
+<!-- approvals -->
+<rect x="620" y="140" width="170" height="46" rx="6" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="705" y="159" text-anchor="middle" font-weight="bold">#/approvals</text><text x="705" y="176" text-anchor="middle" font-size="11">承認待ち / 処理済</text>
+<!-- accounting -->
+<rect x="620" y="250" width="170" height="46" rx="6" fill="#fdebd3" stroke="#b26a00"/>
+<text x="705" y="269" text-anchor="middle" font-weight="bold">#/accounting</text><text x="705" y="286" text-anchor="middle" font-size="11">仕訳待ち / 支払待ち / 一覧 / CSV</text>
+<rect x="620" y="340" width="170" height="46" rx="6" fill="#fdebd3" stroke="#b26a00"/>
+<text x="705" y="359" text-anchor="middle" font-weight="bold">#/accounting/journals/:id</text><text x="705" y="376" text-anchor="middle" font-size="11">仕訳詳細（行編集・確定）</text>
+<!-- admin -->
+<rect x="30" y="420" width="940" height="100" rx="6" fill="#f2f8f1" stroke="#2e7d32" stroke-dasharray="6 3"/>
+<text x="45" y="440" font-weight="bold" fill="#2e7d32">管理（ADMIN のみ。ナビ「管理」のサブメニュー）</text>
+<rect x="45" y="452" width="250" height="54" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="170" y="470" text-anchor="middle">#/admin/users · departments · accounts</text><text x="170" y="486" text-anchor="middle">tax-codes · categories · payment-methods · roles</text><text x="170" y="500" text-anchor="middle" font-size="11">マスタ管理（一覧 → 作成 / 編集モーダル）</text>
+<rect x="310" y="452" width="200" height="54" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="410" y="470" text-anchor="middle">#/admin/routes → /new · /:id</text><text x="410" y="486" text-anchor="middle">#/admin/templates → /new · /:id</text><text x="410" y="500" text-anchor="middle" font-size="11">設計画面（テスト実行 / プレビュー）</text>
+<rect x="525" y="452" width="150" height="54" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="600" y="470" text-anchor="middle">#/admin/approval-tasks</text><text x="600" y="486" text-anchor="middle" font-size="11">進行中タスク</text><text x="600" y="500" text-anchor="middle" font-size="11">代理承認 / 却下 / 差戻し</text>
+<rect x="690" y="452" width="130" height="54" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="755" y="474" text-anchor="middle">#/admin/audit</text><text x="755" y="492" text-anchor="middle" font-size="11">監査ログ</text>
+<rect x="835" y="452" width="125" height="54" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="897" y="474" text-anchor="middle">#/admin/settings</text><text x="897" y="492" text-anchor="middle" font-size="11">設定・バックアップ</text>
+<!-- arrows from dashboard -->
+<line x1="440" y1="76" x2="200" y2="138" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="300" y="100" text-anchor="middle" font-size="11">要対応 / 状態カード（?status=）</text>
+<line x1="560" y1="76" x2="660" y2="138" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="640" y="100" text-anchor="middle" font-size="11">承認待ち件数</text>
+<line x1="590" y1="76" x2="705" y2="248" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="700" y="215" text-anchor="middle" font-size="11">経理カード（?tab=）</text>
+<!-- reports arrows -->
+<line x1="110" y1="186" x2="110" y2="248" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="78" y="220" text-anchor="middle" font-size="11">新規作成</text>
+<line x1="200" y1="186" x2="400" y2="248" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="330" y="205" text-anchor="middle" font-size="11">行クリック</text>
+<line x1="230" y1="265" x2="328" y2="265" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="279" y="257" text-anchor="middle" font-size="11">保存 / 提出後</text>
+<line x1="328" y1="283" x2="230" y2="283" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="279" y="300" text-anchor="middle" font-size="11">編集 / 複製</text>
+<!-- approvals -> detail -->
+<line x1="660" y1="186" x2="500" y2="248" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="600" y="228" text-anchor="middle" font-size="11">開く（?task_id=）</text>
+<!-- accounting -> journal -->
+<line x1="705" y1="296" x2="705" y2="338" stroke="#333" stroke-width="1.5" marker-end="url(#ar2)"/>
+<text x="770" y="322" text-anchor="middle" font-size="11">仕訳作成 / 下書きを開く</text>
+<line x1="620" y1="363" x2="450" y2="298" stroke="#333" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#ar2)"/>
+<text x="560" y="345" text-anchor="middle" font-size="11">申請を開く</text>
+<!-- admin tasks -> detail -->
+<line x1="560" y1="452" x2="440" y2="298" stroke="#333" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#ar2)"/>
+<text x="470" y="385" text-anchor="middle" font-size="11">詳細（?task_id=）</text>
+<!-- 401 -->
+<text x="105" y="110" text-anchor="middle" font-size="11" fill="#555">API 401 → #/login?next=&lt;元の hash&gt;</text>
+<!-- legend -->
+<rect x="820" y="100" width="12" height="12" fill="#dbe7f5" stroke="#1f5fa6"/><text x="838" y="111" font-size="11">一般（全員）</text>
+<rect x="820" y="118" width="12" height="12" fill="#fdebd3" stroke="#b26a00"/><text x="838" y="129" font-size="11">経理（ACCOUNTING）</text>
+<rect x="820" y="136" width="12" height="12" fill="#e3f2e1" stroke="#2e7d32"/><text x="838" y="147" font-size="11">管理（ADMIN）</text>
+<rect x="820" y="154" width="12" height="12" fill="#ececec" stroke="#555"/><text x="838" y="165" font-size="11">公開　破線 = 条件付き遷移</text>
+</svg>
+<figcaption>図 5-1 画面遷移図（hash と主な遷移。ロール別に色分け）</figcaption>
+</figure>
+
+<h3>5.3 共通 UI 規約</h3>
+<ul>
+<li><strong>ボタン文言（固定）</strong>: 保存 / 提出 / 再提出 / 取下げ / 取消 / 複製 / 承認 / 却下 / 差戻し / 仕訳作成 / プレビュー / 確定 / 確定取消 / 反対仕訳 / 破棄 / CSV出力。破壊的操作は <code>danger</code> 系の色 + 確認ダイアログ（<code>ui.confirm / ui.promptText</code>）。</li>
+<li><strong>数値・日付</strong>: 金額は 3 桁区切り・右寄せ（<code>fmtMoney</code>）、日付は <code>YYYY/MM/DD</code> 表示（保存は <code>YYYY-MM-DD</code>）、日時は <code>YYYY/MM/DD HH:mm</code>。未採番は「未採番」、下書き仕訳は「(下書き #id)」。</li>
+<li><strong>状態表示</strong>: 申請 9 状態・仕訳 5 状態・タスク 6 状態のバッジ（<code>ui.badge</code>）。表示名辞書は <code>core/ui.js</code> の <code>REPORT_STATUS / JOURNAL_STATUS / TASK_STATUS / SKIP_REASON / HISTORY_ACTION</code> 等に集約。</li>
+<li><strong>ナビ</strong>: 一般 = ダッシュボード / 申請 / 承認 / アカウント、ACCOUNTING は + 経理、ADMIN は + 管理（サブメニュー <code>ADMIN_MENU</code>）。</li>
+<li><strong>エラー表示</strong>: 422 は <code>details[].path|field</code> をフォーム項目に紐付け（<code>createForm.setErrors</code> / <code>ApiError.fieldErrors()</code>。<code>lines[1].amount</code> → 明細 2 行目の金額欄）。409 <code>STALE_VERSION / STATE_CHANGED</code> は「他の操作で更新されています。再読込してください」のトースト後に再読込。401 は <code>#/login?next=</code> へ。</li>
+<li><strong>安全な DOM 生成</strong>: <code>ui.el()</code> は文字列を <code>textContent</code> で扱い、<code>style</code> 属性を渡すと例外。<code>innerHTML</code>・<code>on*=</code>・<code>javascript:</code> は禁止（CSP と二重の防御）。</li>
+<li><strong>遷移時の後始末</strong>: <code>dispatch()</code> が <code>ui.closeAllModals()</code> を呼び、前画面のモーダルが残らない。各ページは <code>ctx.isCurrent()</code> で「まだ表示中か」を確認してから副作用（遷移・トースト）を出す。</li>
+</ul>
+
+<h3>5.4 代表画面</h3>
+<figure><img src="img/02-dashboard-yamada.png" alt="申請者ダッシュボード"><figcaption>図 5-2 申請者ダッシュボード（yamada）。要対応ブロック（差戻し 1・下書き 1）、状態別件数カード、承認待ち件数、最近の申請</figcaption></figure>
+<figure><img src="img/04-report-detail-returned.png" alt="申請詳細（差戻し）"><figcaption>図 5-3 申請詳細（差戻し）。差戻しバナー・ステッパー（部門長承認で差戻し）・履歴タイムライン・申請情報。操作ボタンは <code>can.*</code> で出し分け</figcaption></figure>
+<figure><img src="img/13-journal-create-preview.png" alt="仕訳作成モーダル"><figcaption>図 5-4 仕訳作成モーダル（J_STD プレビュー）。交際費 60,000 / 仮払消費税 6,000 / 未払金 66,000 の 3 行と貸借合計・差額 0</figcaption></figure>
+<figure><img src="img/20-admin-route-edit-test.png" alt="承認ルート編集（テスト実行）"><figcaption>図 5-5 承認ルート編集（R_HIGH）。左に条件・ステップ表、右に定義チェックとテスト実行結果（採用ルート・ステップごとの候補者）</figcaption></figure>
+
+<!-- ================================================================ -->
+<h2 id="s6">6. データモデル</h2>
+<p>DB は SQLite 1 ファイル（21 テーブル）で、DDL は <code>src/db.js</code> の <code>SQL_V1</code>（v1）と <code>SQL_V2</code>（v2）にあります。主キーはすべて <code>INTEGER PRIMARY KEY AUTOINCREMENT</code>（コード PK のマスタを除く）で、削除後に id を再利用しません。BOOLEAN 相当の列は <code>INTEGER NOT NULL DEFAULT n CHECK(col IN (0,1))</code>、日時は <code>+09:00</code> の ISO 文字列、日付は <code>YYYY-MM-DD</code>、金額は整数（円）です。外部キーは常に有効（<code>PRAGMA foreign_keys=ON</code>。起動時に assert）。</p>
+
+<h3>6.1 ER 図</h3>
+<figure>
+<svg viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,'Yu Gothic UI',Meiryo,sans-serif" font-size="12">
+<defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<!-- row1: 組織 -->
+<rect x="40" y="20" width="160" height="64" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="120" y="37" text-anchor="middle" font-weight="bold">departments</text>
+<text x="48" y="53" font-size="11">id PK / code UQ / name</text><text x="48" y="67" font-size="11">parent_id FK / manager_user_id FK</text><text x="48" y="80" font-size="11">sort_order / is_active</text>
+<rect x="250" y="20" width="160" height="64" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="330" y="37" text-anchor="middle" font-weight="bold">users</text>
+<text x="258" y="53" font-size="11">id PK / login_id UQ / name</text><text x="258" y="67" font-size="11">department_id FK / is_active</text><text x="258" y="80" font-size="11">delegate_user_id FK / delegate_from・to</text>
+<rect x="460" y="20" width="120" height="64" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="520" y="37" text-anchor="middle" font-weight="bold">roles</text>
+<text x="468" y="53" font-size="11">code PK / name</text><text x="468" y="67" font-size="11">is_system</text>
+<rect x="620" y="20" width="130" height="64" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="685" y="37" text-anchor="middle" font-weight="bold">user_roles</text>
+<text x="628" y="53" font-size="11">user_id FK</text><text x="628" y="67" font-size="11">role_code FK</text><text x="628" y="80" font-size="11">PK(user_id, role_code)</text>
+<rect x="800" y="20" width="170" height="64" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="885" y="37" text-anchor="middle" font-weight="bold">approval_routes</text>
+<text x="808" y="53" font-size="11">id PK / code UQ / priority</text><text x="808" y="67" font-size="11">is_default / is_active</text><text x="808" y="80" font-size="11">condition_json / steps_json</text>
+<!-- row2: 会計マスタ -->
+<rect x="40" y="170" width="160" height="64" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="120" y="187" text-anchor="middle" font-weight="bold">expense_categories</text>
+<text x="48" y="203" font-size="11">id PK / code UQ / name</text><text x="48" y="217" font-size="11">account_code FK</text><text x="48" y="230" font-size="11">default_tax_code FK / is_active</text>
+<rect x="250" y="170" width="160" height="64" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="330" y="187" text-anchor="middle" font-weight="bold">payment_methods</text>
+<text x="258" y="203" font-size="11">id PK / code UQ / name</text><text x="258" y="217" font-size="11">credit_account_code FK</text><text x="258" y="230" font-size="11">settlement_type / is_active</text>
+<rect x="460" y="170" width="140" height="64" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="530" y="187" text-anchor="middle" font-weight="bold">tax_codes</text>
+<text x="468" y="203" font-size="11">code PK / rate</text><text x="468" y="217" font-size="11">deductible_rate</text><text x="468" y="230" font-size="11">tax_account_code FK / 期間</text>
+<rect x="650" y="170" width="130" height="64" rx="4" fill="#e3f2e1" stroke="#2e7d32"/>
+<text x="715" y="187" text-anchor="middle" font-weight="bold">accounts</text>
+<text x="658" y="203" font-size="11">code PK / name</text><text x="658" y="217" font-size="11">kind</text><text x="658" y="230" font-size="11">is_active / sort_order</text>
+<rect x="800" y="170" width="170" height="64" rx="4" fill="#fdebd3" stroke="#b26a00"/>
+<text x="885" y="187" text-anchor="middle" font-weight="bold">journal_templates</text>
+<text x="808" y="203" font-size="11">id PK / code UQ / event</text><text x="808" y="217" font-size="11">tax_mode / entry_date_source</text><text x="808" y="230" font-size="11">lines_json / is_default / is_active</text>
+<!-- row3: 申請・承認 -->
+<rect x="40" y="320" width="190" height="76" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="135" y="337" text-anchor="middle" font-weight="bold">expense_reports</text>
+<text x="48" y="353" font-size="11">id PK / report_no UQ / applicant_id FK</text><text x="48" y="367" font-size="11">department_id FK / status / round</text><text x="48" y="381" font-size="11">route_id FK / route_snapshot_json</text><text x="48" y="393" font-size="11">current_step / total_amount / version</text>
+<rect x="280" y="320" width="170" height="76" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="365" y="337" text-anchor="middle" font-weight="bold">expense_lines</text>
+<text x="288" y="353" font-size="11">id PK / report_id FK / seq</text><text x="288" y="367" font-size="11">category_id / payment_method_id</text><text x="288" y="381" font-size="11">tax_code / department_id</text><text x="288" y="393" font-size="11">amount / tax_amount / payee</text>
+<rect x="500" y="320" width="170" height="76" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="585" y="337" text-anchor="middle" font-weight="bold">approval_tasks</text>
+<text x="508" y="353" font-size="11">id PK / report_id FK / round / seq</text><text x="508" y="367" font-size="11">step_name / approver_type / mode</text><text x="508" y="381" font-size="11">status / skip_reason</text><text x="508" y="393" font-size="11">acted_by FK / acted_at / comment</text>
+<rect x="720" y="320" width="240" height="76" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="840" y="337" text-anchor="middle" font-weight="bold">approval_task_candidates</text>
+<text x="728" y="353" font-size="11">task_id FK / user_id FK  PK(task_id, user_id)</text><text x="728" y="367" font-size="11">is_delegate / delegate_user_id FK（v2）</text><text x="728" y="381" font-size="11">acted_at / acted_by FK / action</text>
+<!-- row4: 仕訳・履歴 -->
+<rect x="40" y="470" width="190" height="70" rx="4" fill="#fdebd3" stroke="#b26a00"/>
+<text x="135" y="487" text-anchor="middle" font-weight="bold">journal_entries</text>
+<text x="48" y="503" font-size="11">id PK / entry_no UQ / report_id FK</text><text x="48" y="517" font-size="11">template_id FK / event / entry_date / status</text><text x="48" y="531" font-size="11">reversal_of_id / reversed_by_id / version</text>
+<rect x="280" y="470" width="170" height="70" rx="4" fill="#fdebd3" stroke="#b26a00"/>
+<text x="365" y="487" text-anchor="middle" font-weight="bold">journal_lines</text>
+<text x="288" y="503" font-size="11">id PK / entry_id FK / seq / side</text><text x="288" y="517" font-size="11">account_code FK / 部門・相手先 SS</text><text x="288" y="531" font-size="11">tax_code / tax_calc_kind / amount</text>
+<rect x="500" y="470" width="170" height="70" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/>
+<text x="585" y="487" text-anchor="middle" font-weight="bold">approval_history</text>
+<text x="508" y="503" font-size="11">id PK / report_id FK / round / seq</text><text x="508" y="517" font-size="11">action / actor_id FK / on_behalf</text><text x="508" y="531" font-size="11">on_behalf_of_user_id / detail_json</text>
+<rect x="720" y="470" width="240" height="70" rx="4" fill="#ececec" stroke="#555" stroke-dasharray="4 2"/>
+<text x="840" y="487" text-anchor="middle" font-weight="bold">基盤テーブル（他と結合しない）</text>
+<text x="728" y="503" font-size="11">sessions（id=sha256, user_id FK users CASCADE）</text><text x="728" y="517" font-size="11">audit_logs（追記専用, user_id FK NULL 可）</text><text x="728" y="531" font-size="11">sequences（name PK） / app_settings（key PK）</text>
+<!-- relations -->
+<line x1="250" y1="40" x2="202" y2="40" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<line x1="200" y1="70" x2="248" y2="70" stroke="#333" stroke-width="1.3" stroke-dasharray="4 2" marker-end="url(#ar3)"/>
+<text x="225" y="100" text-anchor="middle" font-size="10" fill="#555">manager（DEFERRABLE）</text>
+<polyline points="685,20 685,8 330,8 330,18" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<line x1="620" y1="52" x2="582" y2="52" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<polyline points="215,320 215,110 300,110 300,86" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<text x="262" y="122" text-anchor="middle" font-size="10" fill="#555">applicant_id</text>
+<polyline points="50,320 30,320 30,52 38,52" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<polyline points="225,320 225,128 990,128 990,52 972,52" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<text x="600" y="140" text-anchor="middle" font-size="10" fill="#555">route_id（提出時。定義は route_snapshot_json に複写）</text>
+<line x1="280" y1="350" x2="232" y2="350" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<polyline points="300,320 300,268 120,268 120,236" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<line x1="330" y1="320" x2="330" y2="236" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<polyline points="445,320 445,290 470,290 470,236" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<polyline points="120,170 120,150 715,150 715,168" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<line x1="330" y1="170" x2="330" y2="150" stroke="#333" stroke-width="1.3"/>
+<line x1="530" y1="170" x2="530" y2="150" stroke="#333" stroke-width="1.3"/>
+<text x="420" y="163" text-anchor="middle" font-size="10" fill="#555">account_code / credit_account_code / tax_account_code</text>
+<polyline points="560,396 560,430 250,430 250,360 232,360" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<line x1="720" y1="350" x2="672" y2="350" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<polyline points="790,320 790,100 360,100 360,86" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<text x="560" y="97" text-anchor="middle" font-size="10" fill="#555">user_id（候補者）</text>
+<polyline points="500,505 470,505 470,445 220,445 220,398" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<line x1="135" y1="470" x2="135" y2="398" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<polyline points="40,525 25,525 25,495 38,495" fill="none" stroke="#333" stroke-width="1.3" stroke-dasharray="4 2" marker-end="url(#ar3)"/>
+<text x="60" y="556" font-size="10" fill="#555">reversal_of_id（自己参照）</text>
+<line x1="280" y1="505" x2="232" y2="505" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<polyline points="365,540 365,555 690,555 690,236" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<text x="600" y="570" text-anchor="middle" font-size="10" fill="#555">journal_lines.account_code</text>
+<polyline points="135,540 135,565 995,565 995,202 972,202" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/>
+<text x="880" y="580" text-anchor="middle" font-size="10" fill="#555">template_id（反対仕訳は NULL）</text>
+<!-- legend -->
+<rect x="20" y="585" width="12" height="12" fill="#e3f2e1" stroke="#2e7d32"/><text x="36" y="596" font-size="11">マスタ</text>
+<rect x="90" y="585" width="12" height="12" fill="#dbe7f5" stroke="#1f5fa6"/><text x="106" y="596" font-size="11">申請・承認</text>
+<rect x="190" y="585" width="12" height="12" fill="#fdebd3" stroke="#b26a00"/><text x="206" y="596" font-size="11">仕訳</text>
+<rect x="250" y="585" width="12" height="12" fill="#ececec" stroke="#555"/><text x="266" y="596" font-size="11">基盤</text>
+<line x1="320" y1="591" x2="360" y2="591" stroke="#333" stroke-width="1.3" marker-end="url(#ar3)"/><text x="366" y="596" font-size="11">外部キー（多 → 1）　破線 = DEFERRABLE / 自己参照</text>
+</svg>
+<figcaption>図 6-1 ER 図（主要テーブルと外部キー。expense_lines.department_id → departments、expense_categories.default_tax_code → tax_codes、approval_history.actor_id → users、journal_entries/lines のユーザー参照などは省略）</figcaption>
+</figure>
+
+<h3>6.2 テーブル定義</h3>
+<p>列名・型・制約は <code>src/db.js</code> の DDL から起こしています。「FK」は <code>REFERENCES</code>、「SS」はマスタ改廃後も表示を変えないためのスナップショット列です。</p>
+
+<h4>roles（ロール）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>code</td><td>TEXT</td><td>PK</td><td>ロールコード。<code>ADMIN / ACCOUNTING / EXECUTIVE</code> はシステムロール</td></tr>
+<tr><td>name</td><td>TEXT</td><td>NOT NULL</td><td>表示名</td></tr>
+<tr><td>is_system</td><td>INTEGER</td><td>NOT NULL DEFAULT 0 CHECK(0,1)</td><td>1 は削除不可（409 IN_USE、<code>reason: SYSTEM_ROLE</code>）</td></tr>
+</tbody></table>
+
+<h4>departments（部門）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>code</td><td>TEXT</td><td>NOT NULL UNIQUE</td><td>部門コード（英数字・_・-、50 文字以内）</td></tr>
+<tr><td>name</td><td>TEXT</td><td>NOT NULL</td><td>部門名</td></tr>
+<tr><td>parent_id</td><td>INTEGER</td><td>FK departments(id)</td><td>上位部門。自己参照・循環・深さ 20 超は保存時 422</td></tr>
+<tr><td>manager_user_id</td><td>INTEGER</td><td>FK users(id) DEFERRABLE INITIALLY DEFERRED</td><td>部門長。users → departments と循環するため遅延制約。シードは 部門 → ユーザー → UPDATE の順</td></tr>
+<tr><td>sort_order</td><td>INTEGER</td><td>NOT NULL DEFAULT 0</td><td>表示順</td></tr>
+<tr><td>is_active</td><td>INTEGER</td><td>NOT NULL DEFAULT 1 CHECK(0,1)</td><td>無効化フラグ</td></tr>
+</tbody></table>
+
+<h4>users（ユーザー）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>login_id</td><td>TEXT</td><td>NOT NULL UNIQUE COLLATE NOCASE</td><td>ログイン ID（大文字小文字を区別しない。50 文字以内）</td></tr>
+<tr><td>password_hash / password_salt</td><td>TEXT</td><td>NOT NULL</td><td>scrypt（N=16384, r=8, p=1, 64 byte）の hex と 16 byte salt の hex</td></tr>
+<tr><td>name</td><td>TEXT</td><td>NOT NULL</td><td>氏名</td></tr>
+<tr><td>email</td><td>TEXT</td><td></td><td>メール（任意）</td></tr>
+<tr><td>department_id</td><td>INTEGER</td><td>FK departments(id)</td><td>所属部門。NULL のユーザーの提出は 422 <code>NO_DEPARTMENT</code></td></tr>
+<tr><td>is_active</td><td>INTEGER</td><td>NOT NULL DEFAULT 1 CHECK(0,1)</td><td>0 でログイン不可・候補者解決の対象外。物理削除はしない</td></tr>
+<tr><td>must_change_password</td><td>INTEGER</td><td>NOT NULL DEFAULT 0 CHECK(0,1)</td><td>1 のとき <code>#/account</code> 以外を表示しない（作成・初期化直後）</td></tr>
+<tr><td>delegate_user_id</td><td>INTEGER</td><td>FK users(id)</td><td>承認委任先（期間 <code>delegate_from</code>〜<code>delegate_to</code>）。提出時に候補者へスナップショット</td></tr>
+<tr><td>delegate_from / delegate_to</td><td>TEXT</td><td></td><td>委任期間（両端含む。NULL は無制限）</td></tr>
+<tr><td>created_at / updated_at</td><td>TEXT</td><td>NOT NULL</td><td>ISO 日時</td></tr>
+</tbody></table>
+
+<h4>user_roles（ユーザーのロール）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>user_id</td><td>INTEGER</td><td>NOT NULL FK users(id)</td><td rowspan="2">複合 PK (user_id, role_code)。1 ユーザーに複数ロール可。ロール変更時は当該ユーザーのセッションを全削除</td></tr>
+<tr><td>role_code</td><td>TEXT</td><td>NOT NULL FK roles(code)</td></tr>
+</tbody></table>
+
+<h4>accounts（勘定科目）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>code</td><td>TEXT</td><td>PK</td><td>科目コード（例 6110）</td></tr>
+<tr><td>name</td><td>TEXT</td><td>NOT NULL</td><td>科目名（仕訳行にはスナップショットで写す）</td></tr>
+<tr><td>kind</td><td>TEXT</td><td>NOT NULL CHECK IN ('ASSET','LIABILITY','EXPENSE','REVENUE','EQUITY')</td><td>科目種別</td></tr>
+<tr><td>is_active</td><td>INTEGER</td><td>NOT NULL DEFAULT 1 CHECK(0,1)</td><td>確定時に全行の科目が有効であることを検証</td></tr>
+<tr><td>sort_order</td><td>INTEGER</td><td>NOT NULL DEFAULT 0</td><td></td></tr>
+</tbody></table>
+
+<h4>tax_codes（税区分）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>code</td><td>TEXT</td><td>PK</td><td>税区分コード（T10 / T08 / T10N80 / T10N50 / TEX / TNA）</td></tr>
+<tr><td>name</td><td>TEXT</td><td>NOT NULL</td><td></td></tr>
+<tr><td>rate</td><td>INTEGER</td><td>NOT NULL CHECK BETWEEN 0 AND 100</td><td>税率（百分率整数）</td></tr>
+<tr><td>deductible_rate</td><td>INTEGER</td><td>NOT NULL DEFAULT 100 CHECK IN (100,80,50,0)</td><td>仕入税額控除割合（経過措置 80 / 50）</td></tr>
+<tr><td>tax_account_code</td><td>TEXT</td><td>FK accounts(code)</td><td>仮払消費税科目。<code>account_source=TAX</code> の行で NULL かつ税額 &gt; 0 なら 422 <code>TAX_ACCOUNT_MISSING</code></td></tr>
+<tr><td>valid_from / valid_to</td><td>TEXT</td><td></td><td>有効期間。明細日付が期間外なら 422 <code>TAX_CODE_OUT_OF_PERIOD</code></td></tr>
+<tr><td>is_active / sort_order</td><td>INTEGER</td><td>NOT NULL DEFAULT 1 / 0</td><td></td></tr>
+</tbody></table>
+
+<h4>expense_categories（経費区分）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>code</td><td>TEXT</td><td>NOT NULL UNIQUE</td><td></td></tr>
+<tr><td>name</td><td>TEXT</td><td>NOT NULL</td><td></td></tr>
+<tr><td>account_code</td><td>TEXT</td><td>NOT NULL FK accounts(code)</td><td>費用科目（<code>account_source=CATEGORY</code> が参照）</td></tr>
+<tr><td>default_tax_code</td><td>TEXT</td><td>NOT NULL FK tax_codes(code)</td><td>明細で区分を選んだときの既定税区分</td></tr>
+<tr><td>is_active / sort_order</td><td>INTEGER</td><td>NOT NULL DEFAULT 1 / 0</td><td></td></tr>
+</tbody></table>
+
+<h4>payment_methods（支払方法）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>code</td><td>TEXT</td><td>NOT NULL UNIQUE</td><td>CASH / CARD / ADV</td></tr>
+<tr><td>name</td><td>TEXT</td><td>NOT NULL</td><td></td></tr>
+<tr><td>credit_account_code</td><td>TEXT</td><td>NOT NULL FK accounts(code)</td><td>貸方科目（<code>account_source=PAYMENT_METHOD</code> が参照。2110 / 2130 / 1320）</td></tr>
+<tr><td>settlement_type</td><td>TEXT</td><td>NOT NULL CHECK IN ('REIMBURSE','EXTERNAL','NONE')</td><td>精算種別。REIMBURSE 明細があれば支払要否あり。提出済み明細が参照中は変更不可（409 IN_USE）</td></tr>
+<tr><td>is_active / sort_order</td><td>INTEGER</td><td>NOT NULL DEFAULT 1 / 0</td><td></td></tr>
+</tbody></table>
+
+<h4>approval_routes（承認ルート）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>code</td><td>TEXT</td><td>NOT NULL UNIQUE</td><td>ルートコード（R_HIGH / R_DEV / R_ENT / R_STD）</td></tr>
+<tr><td>name</td><td>TEXT</td><td>NOT NULL</td><td></td></tr>
+<tr><td>priority</td><td>INTEGER</td><td>NOT NULL</td><td>走査順（昇順。同値は id 昇順）。重複は警告のみ</td></tr>
+<tr><td>is_default</td><td>INTEGER</td><td>NOT NULL DEFAULT 0 CHECK(0,1)</td><td>条件不一致時のフォールバック。有効ルートで 1 件（<code>ux_route_default</code>）</td></tr>
+<tr><td>is_active</td><td>INTEGER</td><td>NOT NULL DEFAULT 1 CHECK(0,1)</td><td>0 は選択対象外。JSON 参照検査（<code>refs.js</code>）の対象外</td></tr>
+<tr><td>condition_json</td><td>TEXT</td><td>CHECK(json_valid)</td><td>条件（8.1 節）。<code>validateRoute</code> の <code>normalized.condition</code> を保存</td></tr>
+<tr><td>steps_json</td><td>TEXT</td><td>NOT NULL CHECK(json_valid)</td><td>ステップ配列（既定値を明示した完全形。64 KB 超は 413）</td></tr>
+<tr><td>description / updated_at</td><td>TEXT</td><td>updated_at NOT NULL</td><td></td></tr>
+</tbody></table>
+
+<h4>expense_reports（申請）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>report_no</td><td>TEXT</td><td>UNIQUE（NULL 可）</td><td>申請番号 <code>EXP-{年度}-{5桁}</code>。初回提出時に採番。DRAFT は NULL</td></tr>
+<tr><td>applicant_id</td><td>INTEGER</td><td>NOT NULL FK users(id)</td><td>申請者</td></tr>
+<tr><td>department_id</td><td>INTEGER</td><td>FK departments(id)</td><td>申請部門。提出／再提出時に <code>users.department_id</code> を写して確定。ルート条件・DEPT_MANAGER 解決・仕訳の APPLICANT 部門はこの値</td></tr>
+<tr><td>title / purpose</td><td>TEXT</td><td>title NOT NULL</td><td>件名 / 目的</td></tr>
+<tr><td>total_amount / total_tax</td><td>INTEGER</td><td>NOT NULL DEFAULT 0</td><td>明細からサーバが再計算（クライアント値は無視）。ルート判定は total_amount（税込）</td></tr>
+<tr><td>status</td><td>TEXT</td><td>NOT NULL CHECK IN (9 状態)</td><td>DRAFT / PENDING / RETURNED / WITHDRAWN / REJECTED / CANCELLED / APPROVED / JOURNALIZED / PAID（7 章）</td></tr>
+<tr><td>route_id</td><td>INTEGER</td><td>FK approval_routes(id)</td><td>提出時に選択したルート（参照用。定義は次列）</td></tr>
+<tr><td>route_snapshot_json</td><td>TEXT</td><td></td><td>提出時点のルート定義の複写（<code>{id, code, name, priority, is_default, condition, steps, snapshot_at}</code>）。<code>advance()</code> の ⑥ 再評価はここを読む</td></tr>
+<tr><td>current_step</td><td>INTEGER</td><td></td><td>現在の PENDING タスクの seq。APPROVED で NULL、REJECTED / RETURNED / WITHDRAWN は止まった位置を保持</td></tr>
+<tr><td>round</td><td>INTEGER</td><td>NOT NULL DEFAULT 0</td><td>提出回数。再提出で +1</td></tr>
+<tr><td>submitted_at / decided_at / journalized_at / paid_at</td><td>TEXT</td><td></td><td>提出 / 承認完了（却下含む） / 承認仕訳確定 / 支払仕訳確定（AUTO_PAID では journalized_at = paid_at）</td></tr>
+<tr><td>created_at / updated_at</td><td>TEXT</td><td>NOT NULL</td><td></td></tr>
+<tr><td>version</td><td>INTEGER</td><td>NOT NULL DEFAULT 1</td><td>楽観ロック。状態を変える全操作で +1。不一致は 409 <code>STALE_VERSION</code></td></tr>
+</tbody></table>
+
+<h4>expense_lines（明細）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>report_id</td><td>INTEGER</td><td>NOT NULL FK expense_reports(id) ON DELETE CASCADE</td><td>DRAFT の物理削除で明細も消える</td></tr>
+<tr><td>seq</td><td>INTEGER</td><td>NOT NULL、UNIQUE(report_id, seq)</td><td>明細番号。保存のたびに 1 から再採番（全置換）</td></tr>
+<tr><td>expense_date</td><td>TEXT</td><td>NOT NULL</td><td>利用日。税区分の有効期間判定に使用</td></tr>
+<tr><td>category_id</td><td>INTEGER</td><td>NOT NULL FK expense_categories(id)</td><td>経費区分</td></tr>
+<tr><td>payment_method_id</td><td>INTEGER</td><td>NOT NULL FK payment_methods(id)</td><td>支払方法</td></tr>
+<tr><td>tax_code</td><td>TEXT</td><td>NOT NULL FK tax_codes(code)</td><td>税区分</td></tr>
+<tr><td>department_id</td><td>INTEGER</td><td>FK departments(id)</td><td>負担部門。省略時は提出時に申請者部門で補完（<code>submit()</code> の UPDATE）</td></tr>
+<tr><td>amount</td><td>INTEGER</td><td>NOT NULL CHECK BETWEEN 1 AND 99999999</td><td>税込支払額（領収書額面）</td></tr>
+<tr><td>tax_amount</td><td>INTEGER</td><td>NOT NULL DEFAULT 0 CHECK BETWEEN 0 AND amount</td><td>税額。自動計算（<code>calcTax</code>）または手入力</td></tr>
+<tr><td>tax_amount_is_manual</td><td>INTEGER</td><td>NOT NULL DEFAULT 0 CHECK(0,1)</td><td>1 = 手入力税額（領収書記載額を優先）</td></tr>
+<tr><td>has_qualified_invoice</td><td>INTEGER</td><td>NOT NULL DEFAULT 1 CHECK(0,1)</td><td>適格請求書の有無（0 なら UI が経過措置税区分を提案）</td></tr>
+<tr><td>payee / description / invoice_no</td><td>TEXT</td><td>invoice_no は空または <code>^T\d{13}$</code></td><td>支払先 / 摘要 / インボイス登録番号（CSV 20 列目）</td></tr>
+</tbody></table>
+
+<h4>approval_tasks（承認タスク）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>report_id</td><td>INTEGER</td><td>NOT NULL FK expense_reports(id) ON DELETE CASCADE</td><td></td></tr>
+<tr><td>round / seq</td><td>INTEGER</td><td>NOT NULL、UNIQUE(report_id, round, seq)</td><td>提出回数とステップ順。前 round のタスクは status を保持したまま残す</td></tr>
+<tr><td>step_name / approver_type / approver_ref</td><td>TEXT</td><td>step_name, approver_type NOT NULL</td><td>ステップ定義の複写。approver_ref は TEXT（数値 id も文字列で保存）</td></tr>
+<tr><td>mode</td><td>TEXT</td><td>NOT NULL CHECK IN ('ANY','ALL')</td><td>完了条件</td></tr>
+<tr><td>status</td><td>TEXT</td><td>NOT NULL CHECK IN ('PENDING','APPROVED','REJECTED','RETURNED','SKIPPED','CANCELLED')</td><td>タスク状態</td></tr>
+<tr><td>skip_reason</td><td>TEXT</td><td>CHECK IN ('AMOUNT_BELOW','SELF','NO_CANDIDATE','SAME_APPROVER')</td><td>SKIPPED の理由（8.3 節 ①④⑤⑥）</td></tr>
+<tr><td>acted_by / acted_at / comment</td><td>INTEGER / TEXT</td><td>acted_by FK users(id)</td><td>実操作者（代理承認では ADMIN）と日時・コメント。ALL は最後の承認者</td></tr>
+</tbody></table>
+
+<h4>approval_task_candidates（候補者）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>task_id</td><td>INTEGER</td><td>NOT NULL FK approval_tasks(id) ON DELETE CASCADE</td><td rowspan="2">複合 PK (task_id, user_id)。提出時に確定し以後再解決しない</td></tr>
+<tr><td>user_id</td><td>INTEGER</td><td>NOT NULL FK users(id)</td></tr>
+<tr><td>is_delegate</td><td>INTEGER</td><td>NOT NULL DEFAULT 0 CHECK(0,1)</td><td>1 = 委任先として追加された行（ALL の分母・⑥ の「全員」から除外）</td></tr>
+<tr><td>acted_at / acted_by / action</td><td>TEXT / INTEGER / TEXT</td><td>acted_by FK users(id)、action CHECK IN ('APPROVE','REJECT','RETURN')</td><td>候補者ごとの行動記録。委任先が行動すると委任元の行にも acted_by=委任先 で記録</td></tr>
+<tr><td>delegate_user_id</td><td>INTEGER</td><td>FK users(id)（<strong>v2 で追加</strong>）</td><td>提出時点でこの候補者（is_delegate=0）の承認権を引き継ぐ委任先。承認操作はこの列だけを見る</td></tr>
+</tbody></table>
+
+<h4>approval_history（承認履歴）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>report_id</td><td>INTEGER</td><td>NOT NULL FK expense_reports(id) ON DELETE CASCADE</td><td></td></tr>
+<tr><td>round / seq</td><td>INTEGER</td><td>round NOT NULL、seq NULL 可</td><td>提出・取消などステップに紐付かない履歴は seq NULL</td></tr>
+<tr><td>action</td><td>TEXT</td><td>NOT NULL</td><td>SUBMIT / RESUBMIT / APPROVE / REJECT / RETURN / WITHDRAW / CANCEL / SKIP / AUTO_APPROVE / COPY_FROM / JOURNALIZE / PAY / AUTO_PAID / CANCEL_JOURNAL / REVERSE_JOURNAL</td></tr>
+<tr><td>actor_id</td><td>INTEGER</td><td>FK users(id)</td><td>実操作者（SKIP / AUTO_APPROVE は NULL）</td></tr>
+<tr><td>on_behalf / on_behalf_of_user_id</td><td>INTEGER</td><td>on_behalf NOT NULL DEFAULT 0 CHECK(0,1)、FK users(id)</td><td>代理・委任による操作は 1 と被代理者（委任元が複数なら先頭。全員は detail の <code>credited_principal_ids</code>）</td></tr>
+<tr><td>comment / detail_json / created_at</td><td>TEXT</td><td>created_at NOT NULL</td><td>detail は action ごとの補足（SUBMIT: route_code・total_amount、RESUBMIT: previous_route_snapshot、SKIP: skip_reason・step_name 等）</td></tr>
+</tbody></table>
+
+<h4>journal_templates（仕訳テンプレート）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>code</td><td>TEXT</td><td>NOT NULL UNIQUE</td><td>J_STD / J_INC / J_LINE / J_PAY</td></tr>
+<tr><td>name</td><td>TEXT</td><td>NOT NULL</td><td></td></tr>
+<tr><td>event</td><td>TEXT</td><td>NOT NULL CHECK IN ('APPROVAL','PAYMENT')</td><td>承認時仕訳 / 支払時仕訳</td></tr>
+<tr><td>tax_mode</td><td>TEXT</td><td>NOT NULL CHECK IN ('EXCLUSIVE','INCLUSIVE')</td><td>税抜経理 / 税込経理（保存時検証に使用）</td></tr>
+<tr><td>entry_date_source</td><td>TEXT</td><td>NOT NULL CHECK IN ('APPROVED_AT','LINE_DATE_MAX','SUBMITTED_AT','TODAY')</td><td>計上日の決め方（PAYMENT は TODAY 固定）</td></tr>
+<tr><td>description_template</td><td>TEXT</td><td></td><td>伝票摘要（プレースホルダ 6 種）</td></tr>
+<tr><td>lines_json</td><td>TEXT</td><td>NOT NULL CHECK(json_valid)</td><td>行ルール配列（<code>completeLineRule</code> で既定値を明示。64 KB 超は 413）</td></tr>
+<tr><td>is_default / is_active</td><td>INTEGER</td><td>NOT NULL DEFAULT 0 / 1 CHECK(0,1)</td><td>event ごとに有効な既定 1 件（<code>ux_tmpl_default</code>）</td></tr>
+<tr><td>updated_at</td><td>TEXT</td><td>NOT NULL</td><td></td></tr>
+</tbody></table>
+
+<h4>journal_entries（仕訳伝票）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td>DRAFT の表示は「(下書き #id)」</td></tr>
+<tr><td>entry_no</td><td>TEXT</td><td>UNIQUE（NULL 可）</td><td>仕訳番号 <code>JE-{年度}-{5桁}</code>。確定時に採番。CANCELLED / REVERSED でも保持</td></tr>
+<tr><td>report_id</td><td>INTEGER</td><td>NOT NULL FK expense_reports(id)</td><td>CASCADE しない（申請は仕訳がある状態では削除できない）</td></tr>
+<tr><td>template_id</td><td>INTEGER</td><td>FK journal_templates(id)</td><td>生成元テンプレート。反対仕訳は NULL</td></tr>
+<tr><td>event</td><td>TEXT</td><td>NOT NULL CHECK IN ('APPROVAL','PAYMENT')</td><td></td></tr>
+<tr><td>entry_date / description</td><td>TEXT</td><td>entry_date NOT NULL</td><td>計上日 / 伝票摘要</td></tr>
+<tr><td>status</td><td>TEXT</td><td>NOT NULL CHECK IN ('DRAFT','CONFIRMED','EXPORTED','CANCELLED','REVERSED')</td><td>9.5 節</td></tr>
+<tr><td>total_debit / total_credit</td><td>INTEGER</td><td>NOT NULL DEFAULT 0</td><td>借方 / 貸方合計（確定時に再集計）</td></tr>
+<tr><td>reversal_of_id / reversed_by_id</td><td>INTEGER</td><td>FK journal_entries(id)</td><td>反対仕訳 → 元 / 元 → 反対仕訳</td></tr>
+<tr><td>created_by / created_at</td><td>INTEGER / TEXT</td><td>FK users(id)、created_at NOT NULL</td><td></td></tr>
+<tr><td>confirmed_by / confirmed_at / exported_at</td><td>INTEGER / TEXT</td><td>FK users(id)</td><td>確定者・確定日時・CSV 出力日時（出力のたびに上書き）</td></tr>
+<tr><td>cancelled_by / cancelled_at / cancel_reason</td><td>INTEGER / TEXT</td><td>FK users(id)</td><td>確定取消の記録（理由 500 文字まで）</td></tr>
+<tr><td>version</td><td>INTEGER</td><td>NOT NULL DEFAULT 1</td><td>楽観ロック（PUT / confirm / cancel / reverse）</td></tr>
+</tbody></table>
+
+<h4>journal_lines（仕訳行）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>entry_id</td><td>INTEGER</td><td>NOT NULL FK journal_entries(id) ON DELETE CASCADE</td><td>DRAFT の破棄で行も消える</td></tr>
+<tr><td>seq</td><td>INTEGER</td><td>NOT NULL、UNIQUE(entry_id, seq)</td><td>行番号（PUT で振り直し）</td></tr>
+<tr><td>side</td><td>TEXT</td><td>NOT NULL CHECK IN ('DR','CR')</td><td>借方 / 貸方</td></tr>
+<tr><td>account_code / account_name</td><td>TEXT</td><td>account_code NOT NULL FK accounts(code)</td><td>科目コードと名称 SS</td></tr>
+<tr><td>department_id / department_code / department_name</td><td>INTEGER / TEXT</td><td>FK departments(id)</td><td>部門と SS（<code>department_source</code> に従う）</td></tr>
+<tr><td>partner_user_id / partner_name</td><td>INTEGER / TEXT</td><td>FK users(id)</td><td>相手先（申請者 or 支払先）と SS</td></tr>
+<tr><td>tax_code / tax_rate / tax_amount</td><td>TEXT / INTEGER</td><td>FK tax_codes(code)</td><td>税区分・税率・税額（GROSS 行で税区分ありならグループの Σtax_amount、他は 0）</td></tr>
+<tr><td>tax_calc_kind</td><td>TEXT</td><td>CHECK IN ('SEPARATE','INCLUDED','NA')</td><td>別記 / 内税 / 対象外（CSV 列 14）</td></tr>
+<tr><td>amount</td><td>INTEGER</td><td>NOT NULL CHECK(amount &gt; 0)</td><td>行金額（0 円の行は生成しない）</td></tr>
+<tr><td>description / source_line_ids_json</td><td>TEXT</td><td></td><td>行摘要 / 元明細 id の配列（CSV のインボイス登録番号に使用）</td></tr>
+</tbody></table>
+
+<h4>sessions（セッション）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>TEXT</td><td>PK</td><td><code>sha256(token)</code> の hex。平文トークンは保存しない</td></tr>
+<tr><td>user_id</td><td>INTEGER</td><td>NOT NULL FK users(id) ON DELETE CASCADE</td><td></td></tr>
+<tr><td>created_at / expires_at / last_seen_at</td><td>TEXT</td><td>NOT NULL</td><td>絶対 12 時間（スライドなし）。last_seen_at は 60 秒以上経過時のみ更新</td></tr>
+<tr><td>user_agent</td><td>TEXT</td><td></td><td>先頭 500 文字</td></tr>
+</tbody></table>
+
+<h4>audit_logs（監査ログ。追記専用）</h4>
+<table class="small"><thead><tr><th style="width:22%">列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>id</td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td></td></tr>
+<tr><td>user_id</td><td>INTEGER</td><td>FK users(id)</td><td>操作者（ログイン失敗等は NULL）</td></tr>
+<tr><td>ip / action / target_type / target_id</td><td>TEXT</td><td>action NOT NULL</td><td>接続元 / 付録 A の action / 対象テーブル名 / 対象 PK（文字列）</td></tr>
+<tr><td>detail_json / created_at</td><td>TEXT</td><td>created_at NOT NULL</td><td>before/after 等。UPDATE / DELETE の API は設けない</td></tr>
+</tbody></table>
+
+<h4>sequences（採番）/ app_settings（設定）</h4>
+<table class="small"><thead><tr><th style="width:22%">テーブル.列</th><th style="width:12%">型</th><th style="width:30%">制約</th><th>説明</th></tr></thead><tbody>
+<tr><td>sequences.name / value</td><td>TEXT / INTEGER</td><td>name PK、value NOT NULL DEFAULT 0</td><td><code>report_no:2026</code> / <code>entry_no:2026</code>。<code>UPDATE … SET value = value + 1 … RETURNING value</code>（行が無ければ INSERT 後に再実行）を tx 内で実行</td></tr>
+<tr><td>app_settings.key / value</td><td>TEXT</td><td>key PK</td><td>company_name / tax_rounding（FLOOR|ROUND）/ fiscal_year_start_month / small_amount_special / show_demo_hint。値は文字列で保存し読み出し時に変換</td></tr>
+</tbody></table>
+
+<h3>6.3 インデックスと部分 UNIQUE の意図</h3>
+<table class="small">
+<thead><tr><th style="width:34%">定義</th><th>意図</th></tr></thead>
+<tbody>
+<tr><td><code>ix_reports_applicant (applicant_id, status)</code></td><td>ダッシュボードの「自分の申請 状態別件数」と <code>scope=mine</code> 一覧</td></tr>
+<tr><td><code>ix_reports_status (status, submitted_at)</code></td><td>仕訳待ち（APPROVED）・支払待ち（JOURNALIZED）・進行中タスクの申請側絞り込み</td></tr>
+<tr><td><code>ix_lines_report (report_id)</code></td><td>明細取得・支払要否判定（<code>paymentInfo</code>）</td></tr>
+<tr><td><code>ix_tasks_pending (status, report_id)</code></td><td>PENDING タスクの列挙（inbox・進行中タスク）</td></tr>
+<tr><td><code>ix_cand_user (user_id, acted_at)</code></td><td>inbox 判定 SQL（<code>c.user_id = :uid AND c.acted_at IS NULL</code>）</td></tr>
+<tr><td><code>ix_hist_report (report_id, created_at)</code></td><td>履歴タイムラインの時系列取得</td></tr>
+<tr><td><code>ux_route_default ON approval_routes(is_default) WHERE is_default=1 AND is_active=1</code></td><td>有効な既定ルートを DB 側でも 1 件に限定（アプリは保存時に他を自動解除）</td></tr>
+<tr><td><code>ux_tmpl_default ON journal_templates(event) WHERE is_default=1 AND is_active=1</code></td><td>event ごとの有効な既定テンプレートを 1 件に限定</td></tr>
+<tr><td><code>ux_je_active ON journal_entries(report_id, event) WHERE status IN ('DRAFT','CONFIRMED','EXPORTED') AND reversal_of_id IS NULL</code></td><td>「有効仕訳は申請 × event ごとに 1 件」を DB 側で担保。CANCELLED / REVERSED と反対仕訳は対象外なので、確定取消・反対仕訳の後に再生成できる</td></tr>
+<tr><td><code>ix_je_date (entry_date, status)</code></td><td>CSV 出力・仕訳一覧の期間 × 状態絞り込み</td></tr>
+<tr><td><code>ix_sess_user (user_id)</code> / <code>ix_sess_exp (expires_at)</code></td><td>ユーザー単位の全セッション削除 / 期限切れ掃除</td></tr>
+<tr><td><code>ix_audit_created / ix_audit_user / ix_audit_target</code></td><td>監査ログの期間・ユーザー・対象での絞り込み</td></tr>
+</tbody>
+</table>
+
+<h3>6.4 マイグレーション（user_version v1 → v2）</h3>
+<p><code>src/db.js</code> の <code>migrations = [SQL_V1, SQL_V2]</code> を <code>migrate(db)</code> が <code>PRAGMA user_version</code> と比較し、未適用分を順に <code>db.tx()</code> で実行して <code>user_version</code> を更新します。追加は配列末尾にのみ行い、既存の SQL は変更しません。</p>
+<table class="small">
+<thead><tr><th style="width:8%">版</th><th style="width:30%">内容</th><th>補足</th></tr></thead>
+<tbody>
+<tr><td>v1</td><td>全 21 テーブルと 6.3 節のインデックス</td><td>SPEC 4.1 / 4.2 に対応</td></tr>
+<tr><td>v2</td><td><code>ALTER TABLE approval_task_candidates ADD COLUMN delegate_user_id INTEGER NULL REFERENCES users(id)</code> と既存データの補完 UPDATE</td><td>委任の提出時スナップショット（v1.3）。既存 DB の進行中タスクについては「同じタスクに委任先行（<code>is_delegate=1</code>）があり、それが現在の <code>users.delegate_user_id</code> と一致する未行動の本来候補」に限りベストエフォートで補完します。補完されなかった委任先行は以後行動できません（代理承認で救済）。<code>tests/db-migration.test.js</code> で v1 DB からの移行を検証</td></tr>
+</tbody>
+</table>
+
+<h3>6.5 金額・消費税・採番の規約</h3>
+<table class="small">
+<thead><tr><th style="width:22%">項目</th><th>規約（実装箇所）</th></tr></thead>
+<tbody>
+<tr><td>税額の自動計算</td><td><code>util.calcTax(amount, rate, deductibleRate, rounding)</code>: <code>n = amount × rate</code>、<code>d = 100 + rate</code>。FLOOR = <code>trunc(n / d)</code>、ROUND = <code>trunc((2n + d) / (2d))</code>。<code>deductible_rate &lt; 100</code> なら同じ丸めで <code>× deductible_rate ÷ 100</code>。丸め方式は <code>app_settings.tax_rounding</code>（既定 FLOOR）。例: 10,000 円 T10 → 909、T10N80 → 727、3,240 円 T08 → 240</td></tr>
+<tr><td>手入力税額</td><td><code>0 ≤ tax_amount ≤ amount</code>、<code>rate=0</code> の税区分は 0 固定。<code>tax_amount_is_manual=1</code>。画面は自動計算値との差が ±1 円超なら警告（保存可）</td></tr>
+<tr><td>合計</td><td><code>total_amount = Σamount</code>、<code>total_tax = Σtax_amount</code>。<code>services/reports.js normalizeLines()</code> と <code>submit()</code> がサーバ側で再計算</td></tr>
+<tr><td>集約時の再計算禁止</td><td>仕訳エンジンは GROSS / NET / TAX を明細値の合算のみで求める（3.5 節）</td></tr>
+<tr><td>年度</td><td><code>util.fiscalYear(dateStr, startMonth)</code>: 月が <code>fiscal_year_start_month</code>（既定 4）より前なら前年</td></tr>
+<tr><td>採番</td><td><code>util.nextSequence(db, 'report_no:2026')</code> を提出 / 確定と同一 tx 内で呼ぶ。<code>formatReportNo</code> → <code>EXP-2026-00012</code>、<code>formatEntryNo</code> → <code>JE-2026-00003</code>。取消・反対仕訳でも番号を保持し欠番を作らない</td></tr>
+<tr><td>JSON 列の参照整合</td><td>FK が効かない <code>condition_json / steps_json / lines_json</code> は <code>refs.findJsonRefs(db, kind, id)</code> で走査し、参照があれば削除・無効化とも 409 <code>IN_USE</code>（<code>details[]</code> に table / code / name / path）</td></tr>
+</tbody>
+</table>
+
+<!-- ================================================================ -->
+<h2 id="s7">7. 申請の状態遷移</h2>
+<p>申請は 9 状態を持ち、状態を変える操作はすべて <code>expense_reports.version</code> を +1 して <code>approval_history</code> に記録します。承認側の遷移は <code>services/reports.js</code>（submit / withdraw / cancel）と <code>services/approvals.js act()</code>、会計側の遷移は <code>services/journals.js</code> の <code>advanceReport()</code> / <code>rollbackReport()</code> が担います。</p>
+
+<h3>7.1 状態遷移図</h3>
+<figure>
+<svg viewBox="0 0 1000 430" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,'Yu Gothic UI',Meiryo,sans-serif" font-size="12">
+<defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<!-- main states -->
+<rect x="30" y="170" width="120" height="44" rx="10" fill="#f4f4f4" stroke="#555" stroke-width="1.5"/><text x="90" y="189" text-anchor="middle" font-weight="bold">DRAFT</text><text x="90" y="205" text-anchor="middle" font-size="11">下書き</text>
+<rect x="240" y="170" width="120" height="44" rx="10" fill="#dbe7f5" stroke="#1f5fa6" stroke-width="1.5"/><text x="300" y="189" text-anchor="middle" font-weight="bold">PENDING</text><text x="300" y="205" text-anchor="middle" font-size="11">承認中（承認待ち）</text>
+<rect x="450" y="170" width="120" height="44" rx="10" fill="#dbe7f5" stroke="#1f5fa6" stroke-width="1.5"/><text x="510" y="189" text-anchor="middle" font-weight="bold">APPROVED</text><text x="510" y="205" text-anchor="middle" font-size="11">承認済（仕訳待ち）</text>
+<rect x="660" y="170" width="130" height="44" rx="10" fill="#fdebd3" stroke="#b26a00" stroke-width="1.5"/><text x="725" y="189" text-anchor="middle" font-weight="bold">JOURNALIZED</text><text x="725" y="205" text-anchor="middle" font-size="11">仕訳済（支払待ち）</text>
+<rect x="860" y="170" width="120" height="44" rx="10" fill="#fdebd3" stroke="#b26a00" stroke-width="1.5"/><text x="920" y="189" text-anchor="middle" font-weight="bold">PAID</text><text x="920" y="205" text-anchor="middle" font-size="11">支払済</text>
+<!-- terminal / loop states -->
+<rect x="240" y="40" width="120" height="44" rx="10" fill="#ececec" stroke="#555" stroke-width="1.5" stroke-dasharray="5 3"/><text x="300" y="59" text-anchor="middle" font-weight="bold">REJECTED</text><text x="300" y="75" text-anchor="middle" font-size="11">却下（終了。複製可）</text>
+<rect x="130" y="300" width="120" height="44" rx="10" fill="#dbe7f5" stroke="#1f5fa6" stroke-width="1.5"/><text x="190" y="319" text-anchor="middle" font-weight="bold">RETURNED</text><text x="190" y="335" text-anchor="middle" font-size="11">差戻し（編集可）</text>
+<rect x="350" y="300" width="120" height="44" rx="10" fill="#dbe7f5" stroke="#1f5fa6" stroke-width="1.5"/><text x="410" y="319" text-anchor="middle" font-weight="bold">WITHDRAWN</text><text x="410" y="335" text-anchor="middle" font-size="11">取下げ（編集可）</text>
+<rect x="240" y="380" width="120" height="44" rx="10" fill="#ececec" stroke="#555" stroke-width="1.5" stroke-dasharray="5 3"/><text x="300" y="399" text-anchor="middle" font-weight="bold">CANCELLED</text><text x="300" y="415" text-anchor="middle" font-size="11">取消（終了）</text>
+<!-- forward arrows -->
+<line x1="150" y1="192" x2="238" y2="192" stroke="#333" stroke-width="1.5" marker-end="url(#ar4)"/><text x="194" y="184" text-anchor="middle" font-size="11">submit</text>
+<line x1="360" y1="186" x2="448" y2="186" stroke="#333" stroke-width="1.5" marker-end="url(#ar4)"/><text x="404" y="178" text-anchor="middle" font-size="11">全ステップ承認</text><text x="404" y="165" text-anchor="middle" font-size="10" fill="#555">（全スキップ = AUTO_APPROVE）</text>
+<line x1="570" y1="186" x2="658" y2="186" stroke="#b26a00" stroke-width="1.5" marker-end="url(#ar4)"/><text x="614" y="178" text-anchor="middle" font-size="11">承認仕訳 確定</text><text x="614" y="165" text-anchor="middle" font-size="10" fill="#555">JOURNALIZE</text>
+<line x1="790" y1="186" x2="858" y2="186" stroke="#b26a00" stroke-width="1.5" marker-end="url(#ar4)"/><text x="824" y="178" text-anchor="middle" font-size="11">支払仕訳 確定</text><text x="824" y="165" text-anchor="middle" font-size="10" fill="#555">PAY</text>
+<!-- auto paid curve -->
+<path d="M540,170 C600,90 840,90 900,168" fill="none" stroke="#b26a00" stroke-width="1.5" stroke-dasharray="6 3" marker-end="url(#ar4)"/>
+<text x="720" y="100" text-anchor="middle" font-size="11">支払要否なし: 承認仕訳の確定と同一 tx で JOURNALIZED → PAID（AUTO_PAID）</text>
+<!-- rollback arrows -->
+<path d="M660,206 C630,240 590,240 572,208" fill="none" stroke="#b26a00" stroke-width="1.5" marker-end="url(#ar4)"/><text x="616" y="248" text-anchor="middle" font-size="11">承認仕訳 確定取消 / 反対仕訳</text><text x="616" y="261" text-anchor="middle" font-size="10" fill="#555">CANCEL_JOURNAL / REVERSE_JOURNAL（支払仕訳が残れば 409 PAYMENT_EXISTS）</text>
+<path d="M860,206 C840,240 810,240 792,208" fill="none" stroke="#b26a00" stroke-width="1.5" marker-end="url(#ar4)"/><text x="850" y="248" text-anchor="middle" font-size="11">支払仕訳 確定取消 / 反対仕訳</text>
+<!-- reject -->
+<line x1="300" y1="170" x2="300" y2="86" stroke="#333" stroke-width="1.5" marker-end="url(#ar4)"/><text x="345" y="130" text-anchor="middle" font-size="11">reject（コメント必須）</text>
+<!-- return / withdraw -->
+<line x1="270" y1="214" x2="215" y2="298" stroke="#333" stroke-width="1.5" marker-end="url(#ar4)"/><text x="200" y="250" text-anchor="middle" font-size="11">return（承認者）</text>
+<line x1="330" y1="214" x2="385" y2="298" stroke="#333" stroke-width="1.5" marker-end="url(#ar4)"/><text x="400" y="250" text-anchor="middle" font-size="11">withdraw（申請者）</text>
+<!-- resubmit -->
+<path d="M150,300 C120,260 200,230 238,205" fill="none" stroke="#1f5fa6" stroke-width="1.5" stroke-dasharray="6 3" marker-end="url(#ar4)"/><text x="120" y="272" text-anchor="middle" font-size="11">再提出（round+1）</text>
+<path d="M450,300 C480,260 400,230 362,205" fill="none" stroke="#1f5fa6" stroke-width="1.5" stroke-dasharray="6 3" marker-end="url(#ar4)"/><text x="490" y="272" text-anchor="middle" font-size="11">再提出（round+1）</text>
+<!-- cancel -->
+<line x1="215" y1="344" x2="270" y2="378" stroke="#333" stroke-width="1.5" marker-end="url(#ar4)"/>
+<line x1="385" y1="344" x2="330" y2="378" stroke="#333" stroke-width="1.5" marker-end="url(#ar4)"/>
+<text x="300" y="364" text-anchor="middle" font-size="11">cancel（申請者）</text>
+<!-- notes -->
+<text x="90" y="150" text-anchor="middle" font-size="10" fill="#555">DRAFT のみ物理削除可</text>
+<text x="90" y="235" text-anchor="middle" font-size="10" fill="#555">report_no 未採番</text>
+<text x="640" y="40" text-anchor="middle" font-size="11" fill="#555">複製（copy）は全状態から可: ヘッダ・明細を写した新しい DRAFT（round=0, version=1）を作る</text>
+<!-- legend -->
+<rect x="20" y="405" width="12" height="12" fill="#dbe7f5" stroke="#1f5fa6"/><text x="36" y="416" font-size="11">承認プロセス</text>
+<rect x="120" y="405" width="12" height="12" fill="#fdebd3" stroke="#b26a00"/><text x="136" y="416" font-size="11">会計プロセス</text>
+<rect x="500" y="405" width="12" height="12" fill="#ececec" stroke="#555" stroke-dasharray="5 3"/><text x="516" y="416" font-size="11">終了状態</text>
+<line x1="600" y1="411" x2="640" y2="411" stroke="#333" stroke-width="1.5" stroke-dasharray="6 3" marker-end="url(#ar4)"/><text x="646" y="416" font-size="11">破線 = 自動遷移・再提出ループ</text>
+</svg>
+<figcaption>図 7-1 申請の状態遷移図（申請者操作・承認者操作・仕訳の確定と巻き戻し）</figcaption>
+</figure>
+
+<h3>7.2 状態一覧</h3>
+<table class="small">
+<thead><tr><th>状態</th><th>表示名</th><th>申請者が編集可</th><th>削除可</th><th>備考</th></tr></thead>
+<tbody>
+<tr><td>DRAFT</td><td>下書き</td><td>○</td><td>○（物理削除。明細は CASCADE）</td><td><code>report_no</code> 未採番。ACCOUNTING は他人の DRAFT を閲覧不可</td></tr>
+<tr><td>PENDING</td><td>承認中（承認者画面のタブ名は「承認待ち」）</td><td>×</td><td>×</td><td><code>current_step</code> = 現在ステップ</td></tr>
+<tr><td>RETURNED</td><td>差戻し</td><td>○</td><td>×</td><td>再提出 or 取消。編集画面に差戻しバナー（最新 round の RETURN 履歴）</td></tr>
+<tr><td>WITHDRAWN</td><td>取下げ</td><td>○</td><td>×</td><td>再提出 or 取消</td></tr>
+<tr><td>REJECTED</td><td>却下</td><td>×</td><td>×</td><td>終了。複製で再申請（<code>purpose</code> 末尾に「（再申請元: 元の report_no）」を自動付記）</td></tr>
+<tr><td>CANCELLED</td><td>取消</td><td>×</td><td>×</td><td>RETURNED / WITHDRAWN からのみ。終了</td></tr>
+<tr><td>APPROVED</td><td>承認済</td><td>×</td><td>×</td><td>仕訳待ち（<code>decided_at</code> 設定）</td></tr>
+<tr><td>JOURNALIZED</td><td>仕訳済</td><td>×</td><td>×</td><td>支払要否ありなら支払待ち</td></tr>
+<tr><td>PAID</td><td>支払済</td><td>×</td><td>×</td><td>支払要否なしは承認仕訳確定と同時に到達</td></tr>
+</tbody>
+</table>
+
+<h3>7.3 遷移表</h3>
+<table class="small">
+<thead><tr><th style="width:11%">操作（API）</th><th style="width:11%">実行者</th><th style="width:12%">前状態</th><th style="width:12%">後状態</th><th>副作用（同一トランザクション内）</th></tr></thead>
+<tbody>
+<tr><td>submit<br><code>POST /reports/:id/submit</code></td><td>本人</td><td>DRAFT / RETURNED / WITHDRAWN</td><td>PENDING（全ステップ SKIPPED なら APPROVED）</td><td><code>department_id</code> を申請者部門で確定、合計再計算、無効マスタ参照なら 422、ルート選択 → <code>route_snapshot_json</code>、<code>round+1</code>、タスク・候補者の実体化（8.3 節）、SKIP 履歴、初回のみ <code>report_no</code> 採番、履歴 SUBMIT / RESUBMIT（旧スナップショットを detail に保存）、監査 <code>REPORT_SUBMIT</code>。<code>{version}</code> 必須</td></tr>
+<tr><td>withdraw<br><code>POST /reports/:id/withdraw</code></td><td>本人</td><td>PENDING</td><td>WITHDRAWN</td><td>未処理タスクを CANCELLED、履歴 WITHDRAW、監査 <code>REPORT_WITHDRAW</code>。<code>{version}</code> 必須</td></tr>
+<tr><td>cancel<br><code>POST /reports/:id/cancel</code></td><td>本人</td><td>RETURNED / WITHDRAWN</td><td>CANCELLED</td><td>履歴 CANCEL（detail に previous_status）、監査 <code>REPORT_CANCEL</code>。他の状態は 409 <code>STATE_CHANGED</code></td></tr>
+<tr><td>approve<br><code>POST /approvals/:taskId/approve</code></td><td>現ステップの候補者（委任先含む）/ ADMIN 代理</td><td>PENDING</td><td>PENDING（次ステップへ）/ APPROVED（最終ステップ完了）</td><td>候補行に acted_at / action、ANY は即タスク APPROVED、ALL は <code>isAllModeComplete</code> を満たしたとき APPROVED。<code>advance()</code> で次の PENDING タスクへ（<code>skip_if_same_approver</code> 再評価 → SKIPPED / SAME_APPROVER）。最終なら <code>decided_at</code>。履歴 APPROVE（<code>on_behalf</code>）、監査 <code>APPROVE</code></td></tr>
+<tr><td>reject<br><code>POST /approvals/:taskId/reject</code></td><td>同上（コメント必須）</td><td>PENDING</td><td>REJECTED</td><td>タスク REJECTED、以降の PENDING タスクを CANCELLED、<code>decided_at</code>、履歴 REJECT、監査 <code>REJECT</code></td></tr>
+<tr><td>return<br><code>POST /approvals/:taskId/return</code></td><td>同上（コメント必須）</td><td>PENDING</td><td>RETURNED</td><td>タスク RETURNED、以降を CANCELLED、履歴 RETURN、監査 <code>RETURN</code>。<code>current_step</code> は止まった位置を保持</td></tr>
+<tr><td>承認仕訳の確定<br><code>POST /journals/:id/confirm</code></td><td>ACCOUNTING</td><td>APPROVED</td><td>JOURNALIZED（支払要否なしなら続けて PAID）</td><td><code>advanceReport()</code>: <code>journalized_at</code>、履歴 JOURNALIZE。<code>paymentInfo()</code> が <code>requires_payment=0</code> なら同 tx で <code>paid_at</code> と履歴 AUTO_PAID「支払不要（立替払いの明細なし）」。監査 <code>JOURNAL_CONFIRM</code></td></tr>
+<tr><td>支払仕訳の確定<br><code>POST /journals/:id/confirm</code></td><td>ACCOUNTING</td><td>JOURNALIZED（要支払）</td><td>PAID</td><td><code>paid_at</code>、履歴 PAY。支払不要の申請は 409 <code>STATE_CHANGED</code></td></tr>
+<tr><td>承認仕訳の確定取消 / 反対仕訳<br><code>POST /journals/:id/cancel | reverse</code></td><td>ACCOUNTING</td><td>JOURNALIZED / PAID（AUTO_PAID）</td><td>APPROVED</td><td><code>rollbackReport()</code>: CANCELLED / REVERSED 以外の PAYMENT 仕訳が残っていれば 409 <code>PAYMENT_EXISTS</code>。<code>journalized_at = paid_at = NULL</code>、履歴 CANCEL_JOURNAL / REVERSE_JOURNAL、監査 <code>JOURNAL_CANCEL / JOURNAL_REVERSE</code></td></tr>
+<tr><td>支払仕訳の確定取消 / 反対仕訳</td><td>ACCOUNTING</td><td>PAID</td><td>JOURNALIZED</td><td><code>paid_at = NULL</code>、履歴・監査は上と同じ</td></tr>
+<tr><td>copy<br><code>POST /reports/:id/copy</code></td><td>本人</td><td>全状態</td><td>（新規）DRAFT</td><td>ヘッダ・明細を複製（<code>report_no=NULL, round=0, version=1</code>）。履歴 COPY_FROM、監査 <code>REPORT_COPY</code>。無効化済みマスタを含む場合は <code>warnings</code></td></tr>
+<tr><td>delete<br><code>DELETE /reports/:id</code></td><td>本人</td><td>DRAFT</td><td>（物理削除）</td><td>明細・タスク・履歴は CASCADE。監査 <code>REPORT_DELETE</code></td></tr>
+</tbody>
+</table>
+
+<h3>7.4 支払要否と AUTO_PAID</h3>
+<p>支払要否（<code>requires_payment</code>）は派生値で、<code>services/journals.js paymentInfo(db, reportId)</code> が「明細に <code>settlement_type='REIMBURSE'</code> の支払方法が 1 件以上あるか」で判定し、<code>reimburse_amount</code>（REIMBURSE 明細の GROSS 合計）とあわせて <code>GET /reports/:id</code>・<code>GET /journals/pending-reports</code> に返します。法人カード（EXTERNAL）や仮払金精算（NONE）のみの申請は会社からの支払が発生しないため、承認仕訳の確定と同一トランザクションで JOURNALIZED を経て PAID に遷移し、履歴に AUTO_PAID を残します。派生値が事後に反転しないよう、提出済み申請の明細が参照する支払方法の <code>settlement_type</code> は変更できません（<code>PUT /admin/payment-methods/:id</code> が 409 <code>IN_USE</code>）。</p>
+
+<!-- ================================================================ -->
+<h2 id="s8">8. 承認エンジン</h2>
+<p>承認エンジンは <code>src/engines/approval.js</code>（純関数）と、それを呼ぶ <code>src/services/reports.js</code>（提出・プレビュー）・<code>src/services/approvals.js</code>（承認操作・進行中タスク・ルートテスト）で構成します。ルート定義の検証は <code>public/js/shared/validate-route.mjs</code> の <code>validateRoute()</code> をサーバと画面で共用します。</p>
+
+<h3>8.1 ルート定義 JSON の構造</h3>
+<h4>condition_json（省略したキーは「条件なし」。複数キーは AND）</h4>
+<table class="small">
+<thead><tr><th style="width:24%">キー</th><th style="width:14%">型</th><th>判定（<code>matchCondition(condition, subject)</code>）</th></tr></thead>
+<tbody>
+<tr><td><code>min_amount</code> / <code>max_amount</code></td><td>整数 / null</td><td><code>min_amount ≤ total_amount（税込） &lt; max_amount</code>（半開区間。null は無制限）</td></tr>
+<tr><td><code>department_ids</code></td><td>配列 / null</td><td><code>expense_reports.department_id</code> が配列のいずれか、<strong>またはその配下</strong>（<code>departmentAncestors()</code> で求めた祖先に一致があれば一致）</td></tr>
+<tr><td><code>category_ids</code> / <code>payment_method_ids</code></td><td>配列 / null</td><td>明細に 1 件でも含まれれば一致</td></tr>
+<tr><td><code>applicant_role_codes</code></td><td>配列 / null</td><td>申請者がいずれかのロールを保持</td></tr>
+<tr><td><code>applicant_user_ids</code></td><td>配列 / null</td><td>申請者がいずれか</td></tr>
+</tbody>
+</table>
+<p>OR 条件は「複数ルート + priority」で表現します（例: 開発部 12 と 交際費 15 を別ルートにする）。判定対象 <code>subject</code> は <code>services/reports.js buildSubject()</code> が組み立て、<code>{ total_amount, department_id, department_ancestor_ids, category_ids, payment_method_ids, applicant_id, applicant_role_codes }</code> の形です。</p>
+
+<h4>steps_json（配列。各ステップ。既定値は保存時に <code>validateRoute</code> の <code>normalized</code> で明示保存）</h4>
+<table class="small">
+<thead><tr><th style="width:18%">項目</th><th style="width:26%">値</th><th style="width:10%">既定</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td><code>seq</code></td><td>1..</td><td>必須</td><td>順序（1 からの連番）</td></tr>
+<tr><td><code>name</code></td><td>文字列（100 文字以内）</td><td>必須</td><td>表示名（例: 部門長承認）</td></tr>
+<tr><td><code>approver_type</code></td><td><code>DEPT_MANAGER</code> / <code>DEPT_MANAGER_OF</code> / <code>USER</code> / <code>ROLE</code></td><td>必須</td><td>申請部門の部門長 / 指定部門の部門長 / 指定ユーザー / 指定ロール保持者全員</td></tr>
+<tr><td><code>approver_ref</code></td><td>部門 ID / ユーザー ID / ロールコード</td><td>種別に応じ必須</td><td><code>DEPT_MANAGER</code> は不要（null に正規化）</td></tr>
+<tr><td><code>mode</code></td><td><code>ANY</code> / <code>ALL</code></td><td><code>ANY</code></td><td>候補者の誰か 1 人 / 有効な候補者（委任先を除く）全員の承認で完了</td></tr>
+<tr><td><code>min_amount</code></td><td>整数 / null</td><td>null</td><td><code>total_amount</code> がこの額以上のときのみ適用（未満はスキップ）</td></tr>
+<tr><td><code>self_action</code></td><td><code>SKIP</code> / <code>ALLOW</code> / <code>ESCALATE</code></td><td><code>SKIP</code></td><td>申請者本人が候補のとき: 本人を除外し空ならスキップ / 本人承認を許可 / 本人を除外し上位部門長へ</td></tr>
+<tr><td><code>on_empty</code></td><td><code>SKIP</code> / <code>ERROR</code></td><td><code>ERROR</code></td><td>候補者 0 人のとき: スキップ / 提出エラー（設定不備を顕在化させるため既定は ERROR）</td></tr>
+<tr><td><code>skip_if_same_approver</code></td><td>0 / 1</td><td>0</td><td>1 のとき、本ステップの本来候補者全員が同 round の前ステップで承認済みならスキップ</td></tr>
+</tbody>
+</table>
+
+<h4>validateRoute の検証項目</h4>
+<table class="small">
+<thead><tr><th>項目</th><th style="width:16%">違反時</th></tr></thead>
+<tbody>
+<tr><td>ヘッダ: <code>code</code>（50 文字以内）/ <code>name</code> / <code>priority</code>（非負整数）必須</td><td>422</td></tr>
+<tr><td>steps が 1 件以上、<code>seq</code> が 1 からの連番、<code>name</code> 非空</td><td>422</td></tr>
+<tr><td><code>approver_type</code> 列挙。<code>USER</code> は有効ユーザー、<code>ROLE</code> は roles に存在、<code>DEPT_MANAGER_OF</code> は departments に存在（<code>masters</code> 省略時は存在確認をスキップ）</td><td>422</td></tr>
+<tr><td><code>mode</code> / <code>self_action</code> / <code>on_empty</code> の列挙、<code>min_amount ≥ 0</code></td><td>422</td></tr>
+<tr><td>condition の <code>min_amount ≤ max_amount</code>、ID 群がマスタに存在、未知キー</td><td>422 / 警告（未知キー）</td></tr>
+<tr><td><code>is_default=1</code> は有効ルートで 1 件（新たに default にしたら既存を自動解除）</td><td>自動処理（<code>services/admin.js</code>）</td></tr>
+<tr><td><code>priority</code> が既存の有効ルートと重複（<code>masters.approval_routes</code> を渡したとき）</td><td>警告（同値は id 昇順で決定的に選択）</td></tr>
+<tr><td><code>DEPT_MANAGER_OF</code> の指定部門に部門長が未設定（<code>on_empty=ERROR</code> のとき）。<code>USER / ROLE</code> の <code>ESCALATE</code>、<code>ROLE</code> 以外の <code>ALL</code></td><td>警告</td></tr>
+<tr><td>JSON サイズ 64 KB 超（<code>MAX_JSON_BYTES</code>）</td><td>413（errors[].code = <code>TOO_LARGE</code>）</td></tr>
+</tbody>
+</table>
+
+<h3>8.2 ルート選択アルゴリズム（<code>selectRoute(routes, subject, {target})</code>）</h3>
+<ol>
+<li><code>is_active=1</code> のルートを <code>compareRoutes</code>（priority 昇順、同値は id 昇順、未設定は最後）で並べ、<code>matchCondition</code> に<strong>すべて</strong>一致する最初のルートを採用します（<code>matched: true</code>）。</li>
+<li>一致なしなら <code>is_default=1</code> のルートを採用します（<code>by_default: true</code>）。</li>
+<li>それも無ければ <code>route: null</code> を返し、<code>submit()</code> は 422 <code>NO_ROUTE</code>「適用できる承認ルートがありません」にします。</li>
+<li><code>target</code>（未保存定義）を渡すルートテストでは、<code>target</code> を評価対象にし、<code>target</code> より先に走査される既存有効ルート（同 id は除外）のうち一致するものを <code>shadowed_by</code> として返します。<code>target</code> が不一致でも既定ルートで他に一致が無ければ default として採用します。</li>
+</ol>
+
+<h3>8.3 ステップ実体化（<code>buildTasks()</code> の ①〜⑦）</h3>
+<p>提出（<code>services/reports.js submit()</code>）は 1 トランザクションで、申請部門の確定と合計再計算 → ルート選択 → <code>buildTasks()</code> → 採番と履歴 → タスク・候補者の INSERT → 状態決定の順に処理します。<code>buildTasks()</code> の各ステップの評価順序は次の図のとおりです。</p>
+<figure>
+<svg viewBox="0 0 1000 740" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,'Yu Gothic UI',Meiryo,sans-serif" font-size="12">
+<defs><marker id="ar5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<rect x="120" y="14" width="440" height="34" rx="17" fill="#ececec" stroke="#555"/><text x="340" y="35" text-anchor="middle">選択したルートの steps を seq 順に評価（各ステップで以下を実行）</text>
+<line x1="340" y1="48" x2="340" y2="62" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/>
+<!-- 1 -->
+<rect x="120" y="64" width="440" height="46" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/><text x="340" y="83" text-anchor="middle" font-weight="bold">① 金額基準</text><text x="340" y="100" text-anchor="middle" font-size="11">step.min_amount が設定され total_amount &lt; min_amount か</text>
+<line x1="560" y1="87" x2="698" y2="87" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/><text x="629" y="80" text-anchor="middle" font-size="11">はい（候補解決せず）</text>
+<rect x="700" y="70" width="280" height="34" rx="4" fill="#fff3cd" stroke="#b26a00"/><text x="840" y="91" text-anchor="middle">SKIPPED / AMOUNT_BELOW</text>
+<line x1="340" y1="110" x2="340" y2="124" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/>
+<!-- 2 -->
+<rect x="120" y="126" width="440" height="62" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/><text x="340" y="145" text-anchor="middle" font-weight="bold">② 候補解決（users.is_active=1 のみ）resolvePrincipals()</text><text x="340" y="162" text-anchor="middle" font-size="11">DEPT_MANAGER → resolveManager(申請部門) / DEPT_MANAGER_OF → resolveManager(approver_ref)</text><text x="340" y="178" text-anchor="middle" font-size="11">USER → 当該ユーザー / ROLE → 保持者全員（id 昇順）。部門長は parent_id を辿る（深さ 20）</text>
+<line x1="340" y1="188" x2="340" y2="202" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/>
+<!-- 3 -->
+<rect x="120" y="204" width="440" height="62" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/><text x="340" y="223" text-anchor="middle" font-weight="bold">③ 委任 withDelegates()</text><text x="340" y="240" text-anchor="middle" font-size="11">候補者の delegate_user_id が有効で 提出日 ∈ [delegate_from, delegate_to] なら委任先を is_delegate=1 で追加（本人は残す）</text><text x="340" y="256" text-anchor="middle" font-size="11">本来候補の行に delegate_user_id を保存（提出時スナップショット。委任先が既に候補でも保存）</text>
+<line x1="340" y1="266" x2="340" y2="280" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/>
+<!-- 4 -->
+<rect x="120" y="282" width="440" height="46" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/><text x="340" y="301" text-anchor="middle" font-weight="bold">④ 候補 0 人か</text><text x="340" y="318" text-anchor="middle" font-size="11">step.on_empty で分岐</text>
+<line x1="560" y1="296" x2="698" y2="296" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/><text x="629" y="289" text-anchor="middle" font-size="11">on_empty=SKIP</text>
+<rect x="700" y="280" width="280" height="32" rx="4" fill="#fff3cd" stroke="#b26a00"/><text x="840" y="300" text-anchor="middle">SKIPPED / NO_CANDIDATE</text>
+<line x1="560" y1="318" x2="698" y2="330" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/><text x="629" y="336" text-anchor="middle" font-size="11">on_empty=ERROR</text>
+<rect x="700" y="318" width="280" height="44" rx="4" fill="#f8d7da" stroke="#a33"/><text x="840" y="336" text-anchor="middle">422 NO_APPROVER</text><text x="840" y="352" text-anchor="middle" font-size="11">提出全体をロールバック（ステップ名付き）</text>
+<line x1="340" y1="328" x2="340" y2="342" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/>
+<!-- 5 -->
+<rect x="120" y="344" width="440" height="110" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/><text x="340" y="363" text-anchor="middle" font-weight="bold">⑤ 申請者本人が候補に含まれるか → step.self_action</text><text x="130" y="382" font-size="11">ALLOW: そのまま（本人承認を許可）</text><text x="130" y="398" font-size="11">SKIP（USER / ROLE の ESCALATE も同じ）: 本人と本人由来の委任先を除外。空なら SKIPPED / SELF</text><text x="130" y="414" font-size="11">ESCALATE（DEPT_MANAGER 系）: resolveManager(開始部門の parent_id, 申請者) を候補に置き換え（委任も再適用）。</text><text x="130" y="430" font-size="11">　　見つからなければ ④ の on_empty に従う（SKIP → NO_CANDIDATE / ERROR → NO_APPROVER）</text><text x="130" y="446" font-size="11">他人の委任先としてだけ含まれる申請者は、その行だけ除外（ESCALATE の付け替えはしない）</text>
+<line x1="560" y1="400" x2="698" y2="400" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/><text x="629" y="393" text-anchor="middle" font-size="11">SKIP で空</text>
+<rect x="700" y="384" width="280" height="32" rx="4" fill="#fff3cd" stroke="#b26a00"/><text x="840" y="404" text-anchor="middle">SKIPPED / SELF</text>
+<line x1="340" y1="454" x2="340" y2="468" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/>
+<!-- 6 -->
+<rect x="120" y="470" width="440" height="62" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/><text x="340" y="489" text-anchor="middle" font-weight="bold">⑥ 前ステップと同一承認者 shouldSkipSameApprover()</text><text x="340" y="506" text-anchor="middle" font-size="11">skip_if_same_approver=1 かつ 本来候補（委任先を除く）全員が同 round の前ステップで承認済み（acted_by）</text><text x="340" y="522" text-anchor="middle" font-size="11">提出時は承認済みが無く不成立。承認で次ステップへ進む advance() が再評価する</text>
+<line x1="560" y1="500" x2="698" y2="500" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/><text x="629" y="493" text-anchor="middle" font-size="11">はい</text>
+<rect x="700" y="484" width="280" height="32" rx="4" fill="#fff3cd" stroke="#b26a00"/><text x="840" y="504" text-anchor="middle">SKIPPED / SAME_APPROVER</text>
+<line x1="340" y1="532" x2="340" y2="546" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/>
+<!-- 7 -->
+<rect x="120" y="548" width="440" height="46" rx="4" fill="#e3f2e1" stroke="#2e7d32"/><text x="340" y="567" text-anchor="middle" font-weight="bold">⑦ 残った候補を approval_task_candidates に保存、タスク status=PENDING</text><text x="340" y="584" text-anchor="middle" font-size="11">candidates[] = { user_id, is_delegate, delegate_user_id }</text>
+<line x1="340" y1="594" x2="340" y2="608" stroke="#333" stroke-width="1.5" marker-end="url(#ar5)"/>
+<!-- end -->
+<rect x="60" y="610" width="560" height="62" rx="4" fill="#ececec" stroke="#555"/><text x="340" y="629" text-anchor="middle" font-weight="bold">全ステップ評価後（submit() 側）</text><text x="340" y="646" text-anchor="middle" font-size="11">SKIPPED ごとに履歴 SKIP。全ステップ SKIPPED → 申請 APPROVED（履歴 AUTO_APPROVE、decided_at）</text><text x="340" y="662" text-anchor="middle" font-size="11">それ以外 → PENDING、current_step = 最初の PENDING タスクの seq。report_no が NULL なら採番、履歴 SUBMIT / RESUBMIT</text>
+<!-- side note -->
+<text x="840" y="560" text-anchor="middle" font-size="11" fill="#555">ルートテスト（stopOnError=false）では</text><text x="840" y="576" text-anchor="middle" font-size="11" fill="#555">NO_APPROVER を status:'ERROR' として</text><text x="840" y="592" text-anchor="middle" font-size="11" fill="#555">記録し、次のステップも評価を続ける</text>
+<!-- legend -->
+<rect x="60" y="700" width="12" height="12" fill="#dbe7f5" stroke="#1f5fa6"/><text x="76" y="711" font-size="11">判定・解決</text>
+<rect x="160" y="700" width="12" height="12" fill="#fff3cd" stroke="#b26a00"/><text x="176" y="711" font-size="11">SKIPPED（skip_reason 付き）</text>
+<rect x="330" y="700" width="12" height="12" fill="#f8d7da" stroke="#a33"/><text x="346" y="711" font-size="11">提出エラー</text>
+<rect x="430" y="700" width="12" height="12" fill="#e3f2e1" stroke="#2e7d32"/><text x="446" y="711" font-size="11">PENDING タスク生成</text>
+</svg>
+<figcaption>図 8-1 ステップ実体化のフロー（<code>engines/approval.js buildTasks()</code> の ①〜⑦。順序どおりに評価）</figcaption>
+</figure>
+
+<h3>8.4 承認操作と ANY / ALL の完了判定（<code>services/approvals.js act()</code>）</h3>
+<ol>
+<li><strong>入力検証</strong>: <code>comment</code> は 1,000 文字以内。reject / return と代理承認はコメント必須。<code>on_behalf_of_user_id</code> は正の整数。</li>
+<li><strong>事前判定（tx 外・読取のみ）</strong>: タスク存在（404）。実行者が候補行を持ち、ADMIN が他の候補者を被代理者に指定していなければ「本人として処理」（既に行動済みなら 409 <code>STATE_CHANGED</code>「既にこのタスクを処理済みです」）。候補外の ADMIN、または候補者でもある ADMIN が他の候補者を指定した場合は「代理として処理」（<code>on_behalf_of_user_id</code> が当該タスクの候補者でなければ 422、申請者本人の指定・ADMIN 自身の申請は 403 <code>SELF_APPROVAL_FORBIDDEN</code>）。それ以外は 403 <code>FORBIDDEN</code> + 監査 <code>ACCESS_DENIED</code>。</li>
+<li><strong>同一 tx 内の再検証</strong>: <code>BEGIN IMMEDIATE</code> 内で <code>r.status='PENDING' AND t.status='PENDING' AND t.seq=r.current_step AND t.round=r.round AND 対象ユーザーが有効な未行動候補</code>（下の <code>ACTIVE_CANDIDATE_SQL</code>）を SELECT で確認し、失敗は 409 <code>STATE_CHANGED</code>（message に現在状態と最終操作者。委任元が処理済みで無効になった委任先には「委任元が既に処理済みです」）。</li>
+<li><strong>候補行の記録</strong>: 対象ユーザーの行に <code>acted_at / acted_by=実行者 / action</code>。実行者が本人として行動した場合、<code>delegate_user_id = 実行者</code> の未行動の委任元行にも同じ記録を入れ、履歴を <code>on_behalf=1, on_behalf_of_user_id=先頭の委任元</code>、<code>detail.credited_principal_ids</code> に全員、<code>detail.acted_as_principal</code> に本人としての行動有無を残します。</li>
+<li><strong>タスク完了判定</strong>: <code>ANY</code> は即完了。<code>ALL</code> は <code>isAllModeComplete(rows)</code> = 「判定時点で <code>users.is_active=1</code> かつ <code>is_delegate=0</code> の候補全員が行動済み」（無効化済みの未行動者は妨げない。該当者 0 人なら true）。approve のたびに再判定し、完了時に <code>approval_tasks.status / acted_by（最後の承認者）/ acted_at / comment</code> を更新。reject / return は即完了。</li>
+<li><strong>申請状態</strong>: approve で完了なら <code>advance(db, r, seq, now)</code> が次の PENDING タスクを探し、<code>route_snapshot_json</code> のステップ定義で <code>skip_if_same_approver=1</code> なら <code>approvedUserIds()</code>（同 round で APPROVED した <code>acted_by</code> と候補行の <code>action='APPROVE'</code>）と照合して <code>SKIPPED / SAME_APPROVER</code> + 履歴 SKIP。残りが無ければ <code>APPROVED</code>（<code>decided_at</code>、<code>current_step=NULL</code>）。reject / return は以降の PENDING タスクを <code>CANCELLED</code> にし、申請を <code>REJECTED</code> / <code>RETURNED</code> へ。</li>
+<li><strong>記録と応答</strong>: <code>version + 1</code>、履歴（action / on_behalf / detail）、監査 <code>APPROVE / REJECT / RETURN</code>。応答は <code>GET /reports/:id</code> と同形の申請詳細。</li>
+</ol>
+
+<h3>8.5 委任・代理承認・ESCALATE・skip_if_same_approver</h3>
+<table class="small">
+<thead><tr><th style="width:16%">機能</th><th>設計</th></tr></thead>
+<tbody>
+<tr><td>委任</td><td>設定は ADMIN が <code>PUT /admin/users/:id</code> で <code>delegate_user_id / delegate_from / delegate_to</code> を登録。提出時に ③ で委任先を候補に加え、本来候補の行に <code>delegate_user_id</code> を保存します。以後の判定はこの列だけを見るため、提出後の委任設定・変更・解除・期間満了は進行中の申請に影響しません。委任先の行（<code>is_delegate=1</code>）は「自分を委任先とする委任元の行が未行動」のときだけ有効で、委任元が自分で処理すると委任先の席は消えます（inbox から消え、操作は 409）。ALL の分母と ⑥ の「全員」からは委任先を除きます。申請者本人由来の委任先は ⑤ で本人と一緒に除外します。</td></tr>
+<tr><td>代理承認（ADMIN）</td><td><code>POST /approvals/:taskId/approve|reject|return</code> に <code>on_behalf_of_user_id</code>（当該タスクの候補者。申請者本人は不可）と <code>comment</code> を付けます。<code>approval_tasks.acted_by</code> は ADMIN、履歴は <code>actor_id=ADMIN, on_behalf=1, on_behalf_of_user_id</code>、画面は「山田（代理: 管理者）」。ADMIN 自身が候補で被代理者を指定しない（または自分を指定した）場合は本人として処理（<code>on_behalf=0</code>）。ADMIN 自身が候補でも他の候補者を指定すれば代理として処理でき、本人が行動済みでも残りの候補者（無効化済み等）を救済できます。入口は <code>#/admin/approval-tasks</code>（<code>GET /admin/approval-tasks?status=PENDING</code>）と申請詳細の <code>?task_id=</code>。</td></tr>
+<tr><td>ESCALATE</td><td>部門長本人が申請したとき、<code>DEPT_MANAGER</code> / <code>DEPT_MANAGER_OF</code> のステップで <code>resolveManager(開始部門の parent_id, 申請者)</code> を候補にします（例: 営業部長 sato の申請は 経営 の shacho へ）。上位に見つからなければ <code>on_empty</code> に従います。<code>USER</code> / <code>ROLE</code> では SKIP と同じ扱いです。</td></tr>
+<tr><td>skip_if_same_approver</td><td>本来候補全員が同 round の前ステップで承認済みならステップを飛ばします。提出時（<code>buildTasks</code>）は前ステップの承認が無いため成立せず、承認で次へ進む <code>advance()</code> が <code>route_snapshot_json</code> のステップ定義を使って再評価します。デモの #8（suzuki の申請）は takahashi が部門長承認を承認すると、経理確認の候補が本人 SKIP 後 {takahashi} のみとなり <code>SAME_APPROVER</code> で即 APPROVED になります。</td></tr>
+<tr><td>候補者の後発変更</td><td><code>PUT/DELETE /admin/users/:id</code> で無効化する際、<code>affectedTasks()</code> が未行動候補の PENDING タスクを集計して <code>affected_tasks[]</code>（<code>remaining_active_candidates</code>）を返し、0 件のものは代理承認を案内します。無効化・ロール変更時は当該ユーザーのセッションを全削除します。<code>GET /reports/:id</code> の <code>tasks[].candidates[].is_active</code> で無効候補者を打消し表示します。</td></tr>
+</tbody>
+</table>
+
+<h3>8.6 inbox（自分の承認対象）の判定 SQL</h3>
+<p><code>services/approvals.js inbox()</code> が実行する条件は次のとおりです（<code>ACTIVE_CANDIDATE_SQL</code> を <code>act()</code> の再検証と共用）。委任先行は、自分を委任先とする委任元の行が未行動のときだけ有効です。</p>
+<pre><code>SELECT t.*, r.* FROM approval_tasks t
+  JOIN approval_task_candidates c ON c.task_id = t.id
+  JOIN expense_reports r ON r.id = t.report_id
+ WHERE c.user_id = :uid AND c.acted_at IS NULL AND t.status = 'PENDING'
+   AND (c.is_delegate = 0 OR EXISTS (SELECT 1 FROM approval_task_candidates p
+                                      WHERE p.task_id = t.id AND p.is_delegate = 0
+                                        AND p.delegate_user_id = c.user_id AND p.acted_at IS NULL))
+   AND r.status = 'PENDING' AND t.round = r.round AND t.seq = r.current_step
+ ORDER BY r.submitted_at ASC, t.id ASC</code></pre>
+<p>上記は <code>INBOX_SQL</code> の要約です（実際の SELECT 句は申請者名・部門名と <code>total_steps / candidate_count / acted_count / total_candidates</code> の副問合せを含みます）。応答項目は <code>task_id, report_id, report_no, title, applicant_id, applicant_name, department_id, department_name, total_amount, submitted_at, round, is_resubmit, step_name, seq, total_steps, mode, approver_type, is_delegate, candidate_count（有効かつ委任先でない候補者数）, acted_count, total_candidates, days_elapsed</code> です。代理対象（候補外の ADMIN が処理するタスク）は inbox に含めず、<code>GET /admin/approval-tasks</code> から扱います。</p>
+
+<h3>8.7 関数境界</h3>
+<table class="small">
+<thead><tr><th style="width:34%">関数（ファイル）</th><th style="width:26%">入力 → 出力</th><th>責務</th></tr></thead>
+<tbody>
+<tr><td><code>matchCondition(condition, subject)</code><br><code>engines/approval.js</code></td><td>条件オブジェクト（JSON 文字列可）と subject → boolean</td><td>8.1 の 7 キーの AND 判定。半開区間・配下部門・空配列は条件なし</td></tr>
+<tr><td><code>selectRoute(routes, subject, {target})</code></td><td>ルート行配列 → <code>{route, matched, by_default, shadowed_by}</code></td><td>8.2 の選択。<code>normalizeRoute</code> で <code>condition_json / steps_json</code> 文字列を吸収</td></tr>
+<tr><td><code>resolveManager(departmentId, excludeUserId, masters)</code></td><td>部門 ID → ユーザー ID / null</td><td>部門長解決。<code>manager_user_id</code> が有効かつ除外対象でなければ返し、そうでなければ <code>parent_id</code> へ（深さ上限 20、循環検出）</td></tr>
+<tr><td><code>departmentAncestors(departmentId, departments)</code></td><td>部門 ID → 祖先 ID 配列（近い順）</td><td>条件 <code>department_ids</code> の配下判定用</td></tr>
+<tr><td><code>buildTasks({route, report, applicant, masters, submitDate, previousApprovedBy, stopOnError})</code></td><td>→ <code>{tasks[], allSkipped, error, errors[]}</code></td><td>8.3 の ①〜⑦。<code>tasks[].candidates[] = {user_id, is_delegate, delegate_user_id}</code>。<code>stopOnError=false</code> はルートテスト用</td></tr>
+<tr><td><code>isAllModeComplete(candidates, usersById)</code></td><td>候補行配列 → boolean</td><td>ALL の完了条件（有効かつ委任先でない全員が行動済み）</td></tr>
+<tr><td><code>shouldSkipSameApprover(step, candidates, approvedUserIds)</code></td><td>→ boolean</td><td>⑥ の判定。<code>buildTasks</code> と <code>advance()</code> が共用</td></tr>
+<tr><td><code>validateRoute(route, masters)</code><br><code>public/js/shared/validate-route.mjs</code></td><td>→ <code>{ok, errors[{path,message,code?}], warnings[], normalized:{condition, steps}}</code></td><td>保存時検証（サーバ <code>services/admin.js</code>）と画面の入力都度チェックで同一。<code>normalized</code> を保存</td></tr>
+<tr><td><code>reports.submit(ctx, id, {version, comment})</code><br><code>services/reports.js</code></td><td>→ 申請詳細</td><td>提出トランザクション（7.3 節）</td></tr>
+<tr><td><code>reports.previewRoute(ctx, id)</code></td><td>→ <code>{matched_route, by_default, steps[], warnings[], errors[], subject}</code></td><td>提出せずに同じ <code>selectRoute + buildTasks</code> を評価（例外を投げず 200）</td></tr>
+<tr><td><code>approvals.act(ctx, taskId, action, body)</code><br><code>services/approvals.js</code></td><td>→ 申請詳細</td><td>8.4 の承認操作。内部で <code>advance()</code> / <code>approvedUserIds()</code></td></tr>
+<tr><td><code>approvals.testRoute(ctx, body)</code></td><td><code>{applicant_id, amount, category_ids, payment_method_ids, department_id?, submit_date?, route?}</code> → テスト結果</td><td>保存済み / 未保存定義の評価と <code>shadowed_by</code>。定義エラーは <code>validateRoute</code> で 422</td></tr>
+</tbody>
+</table>
+
+<h3>8.8 事前プレビューとルートテスト</h3>
+<ul>
+<li><code>POST /api/reports/:id/preview-route</code>（本人）: 提出せずに「選択されるルート」「各ステップの候補者名」「スキップ予定と理由」「提出エラー（NO_DEPARTMENT / NO_ROUTE / NO_APPROVER）」を返します。申請画面の「提出」は保存 → プレビュー → 確認モーダル → submit の順に動き、<code>errors</code> があれば提出ボタンを無効化します。</li>
+<li><code>POST /api/admin/approval-routes/test</code>（ADMIN）: <code>route</code> に未保存定義を渡すと、保存済み定義の代わりに評価し、<code>matched_route / matched / by_default / shadowed_by / steps[] / warnings[]（SHADOWED, CONDITION_NOT_MATCHED, BY_DEFAULT, NO_APPROVER, ALL_SKIPPED, ROUTE_DEFINITION）/ errors[] / subject</code> を返します。編集中のルートの <code>id</code> を付けると自分自身は <code>shadowed_by</code> から除外されます。</li>
+<li>提出・プレビュー・テスト・シード（<code>seed-samples.js</code>）はすべて同じ <code>engines/approval.js</code> を通るため、画面で見た結果と提出結果が一致します。</li>
+</ul>
+
+<!-- ================================================================ -->
+<h2 id="s9">9. 仕訳エンジン</h2>
+<p>仕訳エンジンは <code>src/engines/journal.js generateJournal()</code>（純関数）と、それを呼ぶ <code>src/services/journals.js</code>（プレビュー・生成・行編集・確定・確定取消・反対仕訳・CSV）で構成します。テンプレート定義の検証は <code>public/js/shared/validate-template.mjs validateTemplate()</code> をサーバと画面で共用し、同ファイルの <code>completeLineRule / expandTemplate / parseLinesJson</code> と列挙値をエンジンも import します。</p>
+
+<h3>9.1 テンプレート定義 JSON の構造</h3>
+<h4>ヘッダ項目（journal_templates の列）</h4>
+<table class="small">
+<thead><tr><th style="width:22%">項目</th><th>値と意味</th></tr></thead>
+<tbody>
+<tr><td><code>event</code></td><td><code>APPROVAL</code>（承認時仕訳: 費用計上）/ <code>PAYMENT</code>（支払時仕訳: 未払金消込）</td></tr>
+<tr><td><code>tax_mode</code></td><td><code>EXCLUSIVE</code>（税抜経理: NET + TAX を使う）/ <code>INCLUSIVE</code>（税込経理: GROSS のみ）。保存時検証にのみ使う</td></tr>
+<tr><td><code>entry_date_source</code></td><td><code>APPROVED_AT</code>（decided_at）/ <code>LINE_DATE_MAX</code>（明細日付の最大）/ <code>SUBMITTED_AT</code> / <code>TODAY</code>。<code>TODAY</code> のときのみ生成時に <code>entry_date</code> を指定可。PAYMENT は TODAY 固定（<code>resolveEntryDate()</code>）</td></tr>
+<tr><td><code>description_template</code></td><td>伝票摘要。プレースホルダ <code>{report_no} {applicant_name} {department_name} {title} {entry_date} {total_amount}</code>（<code>ENTRY_PLACEHOLDERS</code>）</td></tr>
+<tr><td><code>lines_json</code></td><td>行ルールの配列（下表）</td></tr>
+</tbody>
+</table>
+
+<h4>行ルール（lines_json の各要素。既定値は <code>completeLineRule()</code> で明示保存）</h4>
+<table class="small">
+<thead><tr><th style="width:18%">項目</th><th style="width:30%">値</th><th style="width:16%">既定</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td><code>seq</code></td><td>1..</td><td>必須</td><td>出力順</td></tr>
+<tr><td><code>side</code></td><td><code>DR</code> / <code>CR</code></td><td>必須</td><td>借方 / 貸方</td></tr>
+<tr><td><code>account_source</code></td><td><code>FIXED</code> / <code>CATEGORY</code> / <code>PAYMENT_METHOD</code> / <code>TAX</code></td><td>必須</td><td>固定科目 / 経費区分の科目 / 支払方法の貸方科目 / 税区分の仮払消費税科目</td></tr>
+<tr><td><code>account_code</code></td><td>科目コード</td><td><code>FIXED</code> で必須</td><td>有効な科目</td></tr>
+<tr><td><code>amount_source</code></td><td><code>GROSS</code> / <code>NET</code> / <code>TAX</code></td><td>必須</td><td>税込 / 税抜 / 消費税額（明細値の合算のみ）</td></tr>
+<tr><td><code>group_by</code></td><td><code>LINE</code> / <code>CATEGORY</code> / <code>PAYMENT_METHOD</code> / <code>TAX_CODE</code> / <code>DEPARTMENT</code> / <code>REPORT</code></td><td><code>REPORT</code></td><td>集約単位。<code>DEPARTMENT</code> は明細の負担部門</td></tr>
+<tr><td><code>filter</code></td><td><code>{category_ids, payment_method_ids, tax_codes, settlement_types}</code> / null</td><td>null</td><td>対象明細の絞り込み（空 = 全明細）。<code>settlement_types</code> は支払方法の精算種別</td></tr>
+<tr><td><code>department_source</code></td><td><code>APPLICANT</code> / <code>LINE</code> / <code>FIXED</code> / <code>NONE</code></td><td><code>APPLICANT</code></td><td>申請部門 / 明細の負担部門 / 固定 / 空</td></tr>
+<tr><td><code>department_id</code></td><td>部門 ID</td><td><code>FIXED</code> で必須</td><td></td></tr>
+<tr><td><code>tax_code_source</code></td><td><code>LINE</code> / <code>NONE</code> / <code>FIXED</code></td><td>CATEGORY・TAX → <code>LINE</code>、PAYMENT_METHOD・FIXED → <code>NONE</code></td><td>明細の税区分を引き継ぐ / 空欄（対象外）/ 固定</td></tr>
+<tr><td><code>tax_code</code></td><td>税区分コード</td><td><code>FIXED</code> で必須</td><td></td></tr>
+<tr><td><code>partner_source</code></td><td><code>APPLICANT</code> / <code>PAYEE</code> / <code>NONE</code></td><td>PAYMENT_METHOD → <code>APPLICANT</code>、他 → <code>NONE</code></td><td>相手先: 申請者 / 明細の支払先（<code>group_by=LINE</code> のときのみ）/ なし</td></tr>
+<tr><td><code>description_template</code></td><td>行摘要</td><td><code>{category_name}</code></td><td><code>{category_name} {payment_method_name} {line_description} {payee} {expense_date} {expense_date_range} {tax_code_name} {invoice_no} {line_count} {amount}</code>（<code>LINE_PLACEHOLDERS</code>）+ 伝票用プレースホルダ</td></tr>
+</tbody>
+</table>
+<p>プレースホルダ展開は <code>expandTemplate(s, ctx)</code> = <code>s.replace(/\{([a-z_]+)\}/g, (m, k) =&gt; Object.hasOwn(ctx, k) ? String(ctx[k]) : m)</code> に固定し、<code>Function</code> / <code>eval</code> は使いません。未知名は保存時にエラーです。集約行での明細単位プレースホルダは <code>aggregateValue()</code>（値が一意ならその値、複数なら先頭明細の値 + 「 他N件」（N = 他の値の種類数）、空なら空文字）、<code>{expense_date_range}</code> は <code>dateRange()</code>（<code>min〜max</code>、同日なら 1 つ）、<code>{line_count}</code> は集約明細数、<code>{amount}</code> は行金額（3 桁区切り）です。</p>
+
+<h4>validateTemplate の検証項目</h4>
+<table class="small">
+<thead><tr><th>項目</th><th style="width:16%">違反時</th></tr></thead>
+<tbody>
+<tr><td>DR・CR 各 1 行以上、<code>seq</code> 連番、列挙値、<code>event=PAYMENT</code> は <code>entry_date_source=TODAY</code></td><td>422</td></tr>
+<tr><td><code>FIXED</code> は <code>account_code</code> 必須かつ <code>accounts.is_active=1</code>。<code>department_source=FIXED</code> / <code>tax_code_source=FIXED</code> も同様</td><td>422</td></tr>
+<tr><td><code>partner_source=PAYEE</code> は <code>group_by=LINE</code> のときのみ</td><td>422</td></tr>
+<tr><td><code>group_by=DEPARTMENT</code> は <code>department_source=LINE</code> を要求</td><td>422</td></tr>
+<tr><td><code>tax_mode=INCLUSIVE</code> で <code>amount_source ∈ {NET, TAX}</code> または <code>account_source=TAX</code> を含む</td><td>422</td></tr>
+<tr><td><code>tax_mode=EXCLUSIVE</code> で NET / TAX を一切使わない。<code>account_source=TAX</code> と <code>amount_source≠TAX</code> の組合せ。<code>event=PAYMENT</code> で NET / TAX 使用</td><td>警告</td></tr>
+<tr><td>構造検証: <code>filter</code> が同一の行群について GROSS = NET + TAX とみなし、DR 側と CR 側の（NET 係数, TAX 係数）の差が 0 でない</td><td>警告「構造的に貸借不一致になります」</td></tr>
+<tr><td>プレースホルダ未知名 / lines_json 64 KB 超（<code>MAX_LINES_JSON_BYTES</code>）</td><td>422 / 413（<code>PAYLOAD_TOO_LARGE</code>）</td></tr>
+<tr><td><code>is_default=1</code> は event ごとに有効テンプレートで 1 件（新たに default にしたら既存を自動解除）</td><td>自動処理</td></tr>
+</tbody>
+</table>
+
+<h3>9.2 生成アルゴリズム（<code>generateJournal()</code>）</h3>
+<figure>
+<svg viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,'Yu Gothic UI',Meiryo,sans-serif" font-size="12">
+<defs><marker id="ar6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<rect x="100" y="12" width="500" height="34" rx="17" fill="#ececec" stroke="#555"/><text x="350" y="33" text-anchor="middle">入力: report / lines（明細 + マスタ結合列）/ template / masters / applicant / entryDate</text>
+<line x1="350" y1="46" x2="350" y2="60" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="100" y="62" width="500" height="46" rx="4" fill="#fdebd3" stroke="#b26a00"/><text x="350" y="81" text-anchor="middle" font-weight="bold">1. 行ルールごとに filter で対象明細を絞る（lineMatchesFilter）</text><text x="350" y="98" text-anchor="middle" font-size="11">category_ids / payment_method_ids / tax_codes / settlement_types。空 = 全明細。採用した明細 seq を side 別に記録</text>
+<line x1="350" y1="108" x2="350" y2="122" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="100" y="124" width="500" height="60" rx="4" fill="#fdebd3" stroke="#b26a00"/><text x="350" y="143" text-anchor="middle" font-weight="bold">2. 実効グループキーを決める（effectiveGroupKeys）</text><text x="350" y="160" text-anchor="middle" font-size="11">group_by のキー ∪ account_source の要求キー（CATEGORY→category_id / PAYMENT_METHOD→payment_method_id / TAX→tax_code）</text><text x="350" y="176" text-anchor="middle" font-size="11">∪ tax_code_source=LINE→tax_code ∪ department_source=LINE→department_id ∪ partner_source=PAYEE→line</text>
+<line x1="350" y1="184" x2="350" y2="198" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="100" y="200" width="500" height="46" rx="4" fill="#fdebd3" stroke="#b26a00"/><text x="350" y="219" text-anchor="middle" font-weight="bold">3. キーでグループ化し、明細値を合算する</text><text x="350" y="236" text-anchor="middle" font-size="11">GROSS = Σamount / NET = Σ(amount − tax_amount) / TAX = Σtax_amount　— 税を再計算・再丸めしない</text>
+<line x1="350" y1="246" x2="350" y2="260" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="100" y="262" width="500" height="62" rx="4" fill="#fdebd3" stroke="#b26a00"/><text x="350" y="281" text-anchor="middle" font-weight="bold">4. 科目・部門・税区分・相手先を決定しスナップショットを埋める</text><text x="350" y="298" text-anchor="middle" font-size="11">account_name / department_code・name / partner_name / tax_rate。tax_amount = GROSS 行かつ税区分あり → Σtax_amount、他は 0</text><text x="350" y="314" text-anchor="middle" font-size="11">tax_calc_kind = NET 行 → SEPARATE（別記）/ GROSS 行かつ税区分あり → INCLUDED（内税）/ 他 → NA（対象外）</text>
+<line x1="600" y1="293" x2="698" y2="293" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="700" y="270" width="280" height="46" rx="4" fill="#f8d7da" stroke="#a33"/><text x="840" y="289" text-anchor="middle">422 TAX_ACCOUNT_MISSING</text><text x="840" y="306" text-anchor="middle" font-size="11">TAX 行で税区分の tax_account_code が NULL</text>
+<line x1="350" y1="324" x2="350" y2="338" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="100" y="340" width="500" height="40" rx="4" fill="#fdebd3" stroke="#b26a00"/><text x="350" y="359" text-anchor="middle" font-weight="bold">5. 金額 0 の行は出力しない</text><text x="350" y="374" text-anchor="middle" font-size="11">（非課税明細の TAX 行など。負になる場合は 422 VALIDATION）</text>
+<line x1="350" y1="380" x2="350" y2="394" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="100" y="396" width="500" height="40" rx="4" fill="#fdebd3" stroke="#b26a00"/><text x="350" y="415" text-anchor="middle" font-weight="bold">6. 行ルール seq → グループキー順に並べ、行番号を付与</text><text x="350" y="430" text-anchor="middle" font-size="11">source_line_ids に元明細 id、行摘要を expandTemplate で展開</text>
+<line x1="350" y1="436" x2="350" y2="450" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="100" y="452" width="500" height="34" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/><text x="350" y="473" text-anchor="middle" font-weight="bold">7. 生成行が 0 件か</text>
+<line x1="600" y1="469" x2="698" y2="469" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/><text x="649" y="462" text-anchor="middle" font-size="11">はい</text>
+<rect x="700" y="452" width="280" height="34" rx="4" fill="#f8d7da" stroke="#a33"/><text x="840" y="473" text-anchor="middle">422 NO_TARGET_LINES</text>
+<line x1="350" y1="486" x2="350" y2="500" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="100" y="502" width="500" height="34" rx="4" fill="#dbe7f5" stroke="#1f5fa6"/><text x="350" y="523" text-anchor="middle" font-weight="bold">8. 借方合計 = 貸方合計 か</text>
+<line x1="600" y1="519" x2="698" y2="519" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/><text x="649" y="512" text-anchor="middle" font-size="11">いいえ</text>
+<rect x="700" y="502" width="280" height="62" rx="4" fill="#f8d7da" stroke="#a33"/><text x="840" y="521" text-anchor="middle">422 JOURNAL_UNBALANCED</text><text x="840" y="538" text-anchor="middle" font-size="11">details: difference / uncovered_lines（DR・CR 側で</text><text x="840" y="554" text-anchor="middle" font-size="11">採用 0 件の明細 seq）/ breakdown / hints / lines</text>
+<line x1="350" y1="536" x2="350" y2="550" stroke="#333" stroke-width="1.5" marker-end="url(#ar6)"/>
+<rect x="60" y="552" width="580" height="60" rx="4" fill="#e3f2e1" stroke="#2e7d32"/><text x="350" y="571" text-anchor="middle" font-weight="bold">ok: entry { event, entry_date, entry_date_source, description, total_debit, total_credit } + lines[]</text><text x="350" y="588" text-anchor="middle" font-size="11">generate → journal_entries(DRAFT) + journal_lines に保存（既存 DRAFT は 409 JOURNAL_DRAFT_EXISTS）</text><text x="350" y="604" text-anchor="middle" font-size="11">preview → 保存せず返す。いずれも 1,000 行超は 422 VALIDATION（path template）</text>
+<rect x="60" y="622" width="12" height="12" fill="#fdebd3" stroke="#b26a00"/><text x="76" y="633" font-size="11">行生成</text>
+<rect x="150" y="622" width="12" height="12" fill="#dbe7f5" stroke="#1f5fa6"/><text x="166" y="633" font-size="11">検証</text>
+<rect x="220" y="622" width="12" height="12" fill="#f8d7da" stroke="#a33"/><text x="236" y="633" font-size="11">エラー（422。details に生成行を含み画面で表示可能）</text>
+<rect x="520" y="622" width="12" height="12" fill="#e3f2e1" stroke="#2e7d32"/><text x="536" y="633" font-size="11">成功</text>
+</svg>
+<figcaption>図 9-1 仕訳生成のフロー（<code>engines/journal.js generateJournal()</code>。SPEC 7.2 の 1〜9 に対応）</figcaption>
+</figure>
+
+<h3>9.3 実効グループキー</h3>
+<p><code>group_by=REPORT</code> と書いても、科目や税区分の決定に必要なキーが混在すれば自動的に分割されます。これにより「貸方は支払方法ごとにまとめる」「費用は経費区分ごとだが 8% と 10% は分ける」を行ルール 1 本で表現できます。</p>
+<table class="small">
+<thead><tr><th style="width:36%">行ルール</th><th style="width:26%">実効グループキー</th><th>結果</th></tr></thead>
+<tbody>
+<tr><td>DR CATEGORY / NET / group_by=CATEGORY（tax_code_source=LINE 既定）</td><td>category_id, tax_code</td><td>同じ会議費でも T08 / T10 で 2 行に分かれる（デモ #3）</td></tr>
+<tr><td>DR TAX / TAX / group_by=TAX_CODE</td><td>tax_code</td><td>税区分ごとに仮払消費税 1 行。税額 0 の税区分は出力しない</td></tr>
+<tr><td>CR PAYMENT_METHOD / GROSS / group_by=REPORT</td><td>payment_method_id</td><td>支払方法が混在すれば 2110 と 2130 に自動分割（J_LINE のテストで確認）</td></tr>
+<tr><td>DR CATEGORY / NET / group_by=LINE（partner=PAYEE, department_source=LINE）</td><td>line（seq）</td><td>明細ごとに 1 行。相手先 = 支払先、部門 = 負担部門</td></tr>
+<tr><td>DR PAYMENT_METHOD / GROSS / filter settlement_types=[REIMBURSE]</td><td>payment_method_id</td><td>立替払い明細だけを未払金消込（J_PAY）</td></tr>
+</tbody>
+</table>
+
+<h3>9.4 複合仕訳の数値例（J_STD、税抜経理）</h3>
+<p>明細: 旅費交通費 10,000 円 T10、会議費 5,000 円 T10、いずれも立替払い。税額は明細別 FLOOR で 909 円と 454 円です。</p>
+<table class="small">
+<thead><tr><th>行</th><th>借/貸</th><th>科目</th><th class="num">金額</th><th>税区分</th><th>税計算区分</th><th>相手先</th><th>由来</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>借方</td><td>6110 旅費交通費</td><td class="num">9,091</td><td>T10</td><td>別記</td><td></td><td>NET = 10,000 − 909（行ルール 1: CATEGORY / NET / CATEGORY）</td></tr>
+<tr><td>2</td><td>借方</td><td>6140 会議費</td><td class="num">4,546</td><td>T10</td><td>別記</td><td></td><td>NET = 5,000 − 454</td></tr>
+<tr><td>3</td><td>借方</td><td>1310 仮払消費税</td><td class="num">1,363</td><td>T10</td><td>対象外</td><td></td><td>TAX = 909 + 454（行ルール 2: TAX / TAX / TAX_CODE。元明細 1, 2）</td></tr>
+<tr><td>4</td><td>貸方</td><td>2110 未払金</td><td class="num">15,000</td><td>—</td><td>対象外</td><td>山田 花子</td><td>GROSS = 10,000 + 5,000（行ルール 3: PAYMENT_METHOD / GROSS / PAYMENT_METHOD、partner=APPLICANT）</td></tr>
+</tbody>
+</table>
+<p>ΣNET（13,637）+ ΣTAX（1,363）= ΣGROSS（15,000）が成立し、借方合計 15,000 = 貸方合計 15,000 です。グループ合算値から NET を割り戻す実装（15,000 × 100 ÷ 110 = 13,636）は禁止しており、<code>tests/journal-engine.test.js</code> の「借方 6110 9,091 / 6140 4,546 は NET の合算」でこの点を固定しています。</p>
+
+<h3>9.5 仕訳の状態、確定・確定取消・反対仕訳と申請状態</h3>
+<table class="small">
+<thead><tr><th>status</th><th>表示名</th><th>編集</th><th>説明</th></tr></thead>
+<tbody>
+<tr><td>DRAFT</td><td>下書き</td><td>○（行編集・破棄）</td><td><code>entry_no</code> 未採番。申請 × event ごとに 1 件（<code>ux_je_active</code>）。別テンプレートで作り直すときは破棄してから</td></tr>
+<tr><td>CONFIRMED</td><td>確定</td><td>×</td><td>採番済。CSV 未出力。確定取消の対象</td></tr>
+<tr><td>EXPORTED</td><td>出力済</td><td>×</td><td>CSV 出力済（<code>exported_at</code>）。反対仕訳の対象</td></tr>
+<tr><td>CANCELLED</td><td>取消</td><td>×</td><td>確定取消済（番号保持、<code>cancel_reason</code>）</td></tr>
+<tr><td>REVERSED</td><td>反対仕訳済</td><td>×</td><td>反対仕訳で打ち消された（<code>reversed_by_id</code>）</td></tr>
+</tbody>
+</table>
+<table class="small">
+<thead><tr><th style="width:16%">操作</th><th style="width:16%">前提</th><th>処理（<code>services/journals.js</code>）</th></tr></thead>
+<tbody>
+<tr><td>行編集 <code>update()</code></td><td>DRAFT、<code>{version}</code></td><td>全行置換（<code>seq</code> 振り直し、名称類はサーバが再解決）。1,000 行まで。貸借不一致でも保存可（確定時に検証）。<code>tax_calc_kind</code> 省略時は 税区分なし → NA、仮払消費税科目 → NA、税額 &gt; 0 → INCLUDED、他 → SEPARATE。監査 <code>JOURNAL_UPDATE</code></td></tr>
+<tr><td>確定 <code>confirm()</code></td><td>DRAFT、<code>{version}</code></td><td>行 1 件以上、全行 <code>amount &gt; 0</code>、科目有効、借方合計 = 貸方合計（422 <code>JOURNAL_UNBALANCED</code>）→ <code>issueEntryNo()</code> で採番 → CONFIRMED → <code>advanceReport()</code>（APPROVAL: APPROVED → JOURNALIZED、支払要否なしなら PAID + AUTO_PAID / PAYMENT: JOURNALIZED（要支払）→ PAID）。監査 <code>JOURNAL_CONFIRM</code></td></tr>
+<tr><td>確定取消 <code>cancel()</code></td><td>CONFIRMED のみ、反対仕訳は不可、<code>{version, reason}</code></td><td><code>rollbackReport()</code>（APPROVAL は有効な PAYMENT 仕訳が無いこと = 409 <code>PAYMENT_EXISTS</code>）→ 申請を APPROVED / JOURNALIZED へ → CANCELLED（<code>cancelled_by / at / cancel_reason</code>、番号保持）。EXPORTED は 409「反対仕訳を使ってください」。監査 <code>JOURNAL_CANCEL</code></td></tr>
+<tr><td>反対仕訳 <code>reverse()</code></td><td>EXPORTED のみ、反対仕訳の再反転は不可、<code>{version, entry_date, reason}</code></td><td>全行の DR/CR を反転した新仕訳を CONFIRMED で INSERT（<code>reversal_of_id</code>、<code>template_id=NULL</code>、摘要「反対仕訳: {元 entry_no} {reason}」、行摘要は元行を引き継ぐ、採番）→ 元を REVERSED（<code>reversed_by_id</code>）→ <code>rollbackReport()</code>。CSV には通常行として出力し会計ソフト側で赤伝として取り込む。監査 <code>JOURNAL_REVERSE</code></td></tr>
+<tr><td>破棄 <code>remove()</code></td><td>DRAFT、<code>{version}</code> 任意</td><td>物理削除（行は CASCADE）。204。監査 <code>JOURNAL_DELETE</code></td></tr>
+<tr><td>仕訳待ち / 支払待ち <code>pendingReports()</code></td><td>ACCOUNTING</td><td>仕訳待ち = APPROVED（event APPROVAL）、支払待ち = JOURNALIZED かつ <code>requires_payment=1</code>（event PAYMENT）。各行に <code>draft_entry_id</code>（下書きあり）</td></tr>
+</tbody>
+</table>
+
+<h3>9.6 CSV 出力（20 列）</h3>
+<p><code>POST /api/journals/exports</code>（ACCOUNTING）。body <code>{from, to, status?: ["CONFIRMED","EXPORTED"], mark_exported?: true}</code>（<code>status</code> 省略時は <code>CONFIRMED</code> のみ）。応答は <code>text/csv; charset=utf-8</code>（UTF-8 BOM 付き・CRLF）、<code>Content-Disposition: attachment; filename="journal_YYYYMMDD.csv"; filename*=UTF-8''仕訳_YYYYMMDD.csv</code>、<code>X-Export-Count</code> / <code>X-Export-Line-Count</code> ヘッダ。対象は <code>entry_date</code> が期間内で <code>status</code> が指定した状態（指定できるのは <code>CONFIRMED / EXPORTED</code> のみ。反対仕訳を含む。DRAFT / CANCELLED / REVERSED を指定すると 422）。<code>mark_exported=true</code>（既定。文字列 <code>'false' / '0' / 'no' / 'off'</code> は <code>util.parseBool</code> で false）のとき同一 tx で対象の CONFIRMED を EXPORTED にし、<code>exported_at</code> を上書きします。監査 <code>JOURNAL_EXPORT</code>（count / from / to / status / mark_exported / line_count）。列順・列名は <code>services/journals.js CSV_COLUMNS</code> で固定です。</p>
+<table class="small">
+<thead><tr><th class="num">#</th><th>列名</th><th>内容</th><th class="num">#</th><th>列名</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td class="num">1</td><td>仕訳番号</td><td><code>entry_no</code></td><td class="num">11</td><td>税区分コード</td><td>空可</td></tr>
+<tr><td class="num">2</td><td>伝票日付</td><td><code>entry_date</code></td><td class="num">12</td><td>税率</td><td><code>tax_rate</code>（引用符なし。税区分なしは空）</td></tr>
+<tr><td class="num">3</td><td>行No</td><td><code>seq</code>（引用符なし）</td><td class="num">13</td><td>税額</td><td><code>tax_amount</code>（引用符なし）</td></tr>
+<tr><td class="num">4</td><td>貸借</td><td>借方 / 貸方</td><td class="num">14</td><td>税計算区分</td><td>別記 / 内税 / 対象外</td></tr>
+<tr><td class="num">5</td><td>科目コード</td><td></td><td class="num">15</td><td>金額</td><td>整数（引用符なし）</td></tr>
+<tr><td class="num">6</td><td>科目名</td><td>スナップショット</td><td class="num">16</td><td>摘要</td><td>行摘要（空なら伝票摘要）</td></tr>
+<tr><td class="num">7</td><td>補助科目コード</td><td>空欄（予約列）</td><td class="num">17</td><td>申請番号</td><td><code>report_no</code></td></tr>
+<tr><td class="num">8</td><td>部門コード</td><td>スナップショット（空可）</td><td class="num">18</td><td>申請者</td><td>申請者名</td></tr>
+<tr><td class="num">9</td><td>部門名</td><td></td><td class="num">19</td><td>伝票種別</td><td>承認 / 支払 / 反対仕訳</td></tr>
+<tr><td class="num">10</td><td>取引先</td><td><code>partner_name</code>（空可）</td><td class="num">20</td><td>インボイス登録番号</td><td>元明細の <code>invoice_no</code>（複数なら先頭 + 「 他N件」）</td></tr>
+</tbody>
+</table>
+<p>文字列列は <code>util.csvText()</code> で必ず <code>"…"</code> で囲み <code>"</code> → <code>""</code>、先頭が <code>= + - @ タブ CR</code> のいずれかなら <code>'</code> を前置します（数式インジェクション対策）。行No・税率・税額・金額は引用符なしの整数です。Shift_JIS 出力は行いません（Excel で別名保存）。</p>
+
+<h3>9.7 関数境界</h3>
+<table class="small">
+<thead><tr><th style="width:36%">関数（ファイル）</th><th style="width:26%">入力 → 出力</th><th>責務</th></tr></thead>
+<tbody>
+<tr><td><code>generateJournal({report, lines, template, masters, applicant, entryDate, now})</code><br><code>engines/journal.js</code></td><td>→ <code>{ok:true, entry, lines[]}</code> または <code>{ok:false, error:{code, message, details}}</code></td><td>9.2 の 1〜8。エラーコードは NO_TARGET_LINES / JOURNAL_UNBALANCED / TAX_ACCOUNT_MISSING / VALIDATION</td></tr>
+<tr><td><code>effectiveGroupKeys(rule)</code></td><td>既定値補完済み行ルール → キー名配列（line / category_id / payment_method_id / tax_code / department_id の順）</td><td>9.3 の実効グループキー</td></tr>
+<tr><td><code>lineMatchesFilter(line, filter)</code> / <code>resolveEntryDate(template, report, lines, entryDate, today)</code> / <code>aggregateValue(values)</code> / <code>dateRange(dates)</code></td><td>補助関数</td><td>filter 判定 / 計上日 / 集約プレースホルダ / 日付範囲</td></tr>
+<tr><td><code>validateTemplate(template, masters)</code><br><code>public/js/shared/validate-template.mjs</code></td><td>→ <code>{ok, errors[{path,message,code?}], warnings[]}</code></td><td>9.1 の検証。サーバ保存（<code>services/admin.js</code>）・プレビューの未保存定義・画面で同一</td></tr>
+<tr><td><code>completeLineRule(rule)</code> / <code>normalizeFilter(f)</code> / <code>expandTemplate(s, ctx)</code> / <code>parseLinesJson(v)</code></td><td>同上</td><td>既定値補完 / filter 正規化（全キー空なら null）/ プレースホルダ展開 / JSON 文字列・配列の受け入れ</td></tr>
+<tr><td><code>journals.preview(ctx, body)</code> / <code>generate(ctx, body)</code><br><code>services/journals.js</code></td><td><code>{report_id, template_id | template, entry_date?}</code> → プレビュー結果 / 詳細（DRAFT）</td><td><code>loadReportLines()</code> で明細 + マスタ結合列を作り <code>generateJournal()</code> を呼ぶ。generate は状態 × event の整合（APPROVED→APPROVAL / JOURNALIZED（要支払）→PAYMENT）を検証</td></tr>
+<tr><td><code>journals.update / confirm / cancel / reverse / remove</code></td><td>9.5 節</td><td>版チェック（<code>checkVersion</code>）、状態遷移（<code>advanceReport / rollbackReport</code>）、採番（<code>issueEntryNo</code>）</td></tr>
+<tr><td><code>journals.exportCsv(ctx, body)</code></td><td>→ <code>{csvText, filename, filenameUtf8, count, line_count}</code></td><td>9.6 の CSV 生成と EXPORTED 更新。<code>api/journals.js</code> が BOM を付けて <code>HttpResponse</code> で返す</td></tr>
+<tr><td><code>journals.paymentInfo(db, reportId)</code></td><td>→ <code>{requires_payment, reimburse_amount}</code></td><td>支払要否の唯一の判定箇所（reports の詳細・pending-reports・確定時の遷移で共用）</td></tr>
+</tbody>
+</table>
+
+<h3>9.8 プレビュー（テンプレートのテスト）</h3>
+<p><code>POST /api/journals/preview</code>（ACCOUNTING / ADMIN）に <code>{report_id, template_id}</code> または未保存定義 <code>{report_id, template: {event, tax_mode, entry_date_source, description_template, lines_json}}</code> を渡すと、申請の状態を問わず生成結果（<code>entry / lines / totals / warnings</code>）を返し、保存しません。失敗（<code>JOURNAL_UNBALANCED</code> 等）も 422 の <code>details</code> に生成行・差額・科目 × 税区分別の内訳・ヒント（例: 「借方側で採用行ルールが 0 件の明細: seq 2（DR 行ルールの filter を確認してください）」）を含めるため、<code>#/admin/templates</code> の保存前プレビューと経理の仕訳作成モーダルはそのまま描画できます。</p>
+
+<!-- ================================================================ -->
+<h2 id="s10">10. API 仕様</h2>
+<p>すべて <code>/api</code> 配下の JSON API です。一覧は <code>src/api/*.js</code> の <code>router.add()</code> 登録と一致させています。「権限」は <code>opts.auth</code> の値（<code>public</code> = 未ログイン可 / <code>user</code> = ログイン必須 / ロール名 = そのロール保持者）で、「本人」「候補者」などの行単位の認可は <code>auth: 'user'</code> のうえで services が判定します。実際の応答形と例は <code>docs/dev/API_SHAPES.md</code> を正とします。</p>
+
+<h3>10.1 API 一覧</h3>
+<h4>認証・共通（<code>src/api/auth.js</code> / <code>masters.js</code> / <code>dashboard.js</code>）</h4>
+<table class="small">
+<thead><tr><th style="width:8%">メソッド</th><th style="width:30%">パス</th><th style="width:12%">権限</th><th>概要</th></tr></thead>
+<tbody>
+<tr><td>POST</td><td><code>/api/auth/login</code></td><td>public</td><td><code>{login_id, password}</code> → <code>{user, session_id}</code> + <code>Set-Cookie: ewf_session</code>。ログインガード・ダミー scrypt・固定化対策（11 章）</td></tr>
+<tr><td>POST</td><td><code>/api/auth/logout</code></td><td>user</td><td>セッション行削除 + Cookie 破棄</td></tr>
+<tr><td>GET</td><td><code>/api/auth/me</code></td><td>user</td><td><code>{user: {id, login_id, name, department_id, department_name, roles[], is_manager_of[], is_manager, must_change_password, delegate_*}}</code></td></tr>
+<tr><td>PUT</td><td><code>/api/auth/password</code></td><td>user</td><td><code>{current_password, new_password}</code>。誤りは 422 <code>WRONG_PASSWORD</code>（ロックカウンタ共用）。成功で他セッションを全削除</td></tr>
+<tr><td>GET</td><td><code>/api/auth/config</code></td><td>public</td><td>ログイン画面用 <code>{company_name, show_demo_hint, demo_mode, demo_accounts[]}</code>（ヒント非表示・非デモでは空配列）</td></tr>
+<tr><td>GET</td><td><code>/api/masters</code></td><td>user</td><td>有効マスタ一括 <code>{categories, payment_methods, tax_codes, departments, users, accounts, roles, settings}</code>（<code>loadMasters(db)</code>。バリデータにもこの形を渡す）</td></tr>
+<tr><td>GET</td><td><code>/api/dashboard</code></td><td>user</td><td><code>{action_required, my_reports:{by_status, recent[5]}, approvals:{pending}, accounting|null}</code></td></tr>
+</tbody>
+</table>
+
+<h4>申請（<code>src/api/reports.js</code> → <code>services/reports.js</code>）</h4>
+<table class="small">
+<thead><tr><th style="width:8%">メソッド</th><th style="width:30%">パス</th><th style="width:12%">権限</th><th>概要</th></tr></thead>
+<tbody>
+<tr><td>GET</td><td><code>/api/reports?scope=mine|all&amp;status=&amp;q=&amp;applicant_id=&amp;limit=&amp;offset=</code></td><td>user（all は ACCOUNTING / ADMIN）</td><td>一覧 <code>{items, total, limit, offset}</code>。ACCOUNTING の all は他人の DRAFT を含まない</td></tr>
+<tr><td>POST</td><td><code>/api/reports</code></td><td>user</td><td>下書き作成（201）。許可フィールド <code>{title, purpose, lines[]}</code>。合計はサーバ計算</td></tr>
+<tr><td>GET</td><td><code>/api/reports/:id</code></td><td>user（閲覧権限者）</td><td>詳細（明細・タスク・候補者・履歴・仕訳・<code>route_snapshot</code>・<code>requires_payment</code>・<code>can</code>・<code>latest_return</code>）。本人 / いずれかの round の候補者 / 履歴の actor / ADMIN / ACCOUNTING（他人の DRAFT を除く）</td></tr>
+<tr><td>PUT</td><td><code>/api/reports/:id</code></td><td>本人（DRAFT / RETURNED / WITHDRAWN）</td><td>更新（<code>version</code> 必須。明細は全置換）</td></tr>
+<tr><td>DELETE</td><td><code>/api/reports/:id</code></td><td>本人（DRAFT）</td><td>物理削除 → <code>{ok, id}</code></td></tr>
+<tr><td>POST</td><td><code>/api/reports/:id/submit</code></td><td>本人</td><td><code>{version, comment?}</code> 提出 / 再提出（8.3 節）</td></tr>
+<tr><td>POST</td><td><code>/api/reports/:id/withdraw</code></td><td>本人（PENDING）</td><td><code>{version, comment?}</code> 取下げ</td></tr>
+<tr><td>POST</td><td><code>/api/reports/:id/cancel</code></td><td>本人（RETURNED / WITHDRAWN）</td><td><code>{version, comment?}</code> 取消</td></tr>
+<tr><td>POST</td><td><code>/api/reports/:id/preview-route</code></td><td>本人</td><td>ルート・候補者のプレビュー（常に 200、<code>errors[]</code>）</td></tr>
+<tr><td>POST</td><td><code>/api/reports/:id/copy</code></td><td>本人（全状態）</td><td>複製して新規下書き（201）+ <code>warnings[]</code></td></tr>
+</tbody>
+</table>
+
+<h4>承認（<code>src/api/approvals.js</code> → <code>services/approvals.js</code>）</h4>
+<table class="small">
+<thead><tr><th style="width:8%">メソッド</th><th style="width:30%">パス</th><th style="width:12%">権限</th><th>概要</th></tr></thead>
+<tbody>
+<tr><td>GET</td><td><code>/api/approvals/inbox</code></td><td>user</td><td>自分の承認待ち（8.6 節の SQL。<code>{items, total}</code>）</td></tr>
+<tr><td>GET</td><td><code>/api/approvals/history?limit=&amp;offset=</code></td><td>user</td><td>自分が処理した APPROVE / REJECT / RETURN（代理を含む）</td></tr>
+<tr><td>POST</td><td><code>/api/approvals/:taskId/approve</code> | <code>reject</code> | <code>return</code></td><td>候補者 / ADMIN 代理</td><td><code>{comment?, on_behalf_of_user_id?}</code>。reject / return と代理は comment 必須。応答は申請詳細</td></tr>
+<tr><td>GET</td><td><code>/api/admin/approval-tasks?status=PENDING&amp;all=0&amp;limit=&amp;offset=</code></td><td>ADMIN</td><td>進行中タスク（候補者・無効ユーザー警告・<code>remaining_active_candidates</code>）。代理承認の入口</td></tr>
+<tr><td>POST</td><td><code>/api/admin/approval-routes/test</code></td><td>ADMIN</td><td>ルートテスト（8.8 節）。<code>route</code> で未保存定義を評価</td></tr>
+</tbody>
+</table>
+
+<h4>仕訳（<code>src/api/journals.js</code> → <code>services/journals.js</code>）</h4>
+<table class="small">
+<thead><tr><th style="width:8%">メソッド</th><th style="width:30%">パス</th><th style="width:12%">権限</th><th>概要</th></tr></thead>
+<tbody>
+<tr><td>GET</td><td><code>/api/journals/pending-reports?kind=journal|payment&amp;limit=&amp;offset=</code></td><td>ACCOUNTING</td><td>仕訳待ち（APPROVED）と支払待ち（JOURNALIZED かつ要支払）。<code>draft_entry_id / event / kind / days_elapsed</code></td></tr>
+<tr><td>GET</td><td><code>/api/journals/templates?event=&amp;is_active=</code></td><td>ACCOUNTING / ADMIN</td><td>仕訳テンプレート一覧（仕訳作成モーダルの選択肢。既定は有効のみ、既定テンプレートが先頭）。<code>/api/journals/:id</code> より前に登録</td></tr>
+<tr><td>POST</td><td><code>/api/journals/preview</code></td><td>ACCOUNTING / ADMIN</td><td>プレビュー（9.8 節）。保存しない</td></tr>
+<tr><td>POST</td><td><code>/api/journals/generate</code></td><td>ACCOUNTING</td><td><code>{report_id, template_id, entry_date?}</code> → DRAFT 保存（201）。既存 DRAFT は 409 <code>JOURNAL_DRAFT_EXISTS</code></td></tr>
+<tr><td>POST</td><td><code>/api/journals/exports</code></td><td>ACCOUNTING</td><td>CSV（9.6 節）。<code>HttpResponse</code> で <code>text/csv</code> を返す唯一の API</td></tr>
+<tr><td>GET</td><td><code>/api/journals?status=&amp;from=&amp;to=&amp;event=&amp;report_id=&amp;q=&amp;limit=&amp;offset=</code></td><td>ACCOUNTING</td><td>仕訳一覧（<code>entry_date DESC, id DESC</code>）</td></tr>
+<tr><td>GET</td><td><code>/api/journals/:id</code></td><td>ACCOUNTING</td><td>詳細（行・合計・申請要約・テンプレート・反対仕訳の関係）</td></tr>
+<tr><td>PUT</td><td><code>/api/journals/:id</code></td><td>ACCOUNTING（DRAFT）</td><td><code>{version, entry_date?, description?, lines?[]}</code> 行編集（全置換）</td></tr>
+<tr><td>POST</td><td><code>/api/journals/:id/confirm</code></td><td>ACCOUNTING</td><td><code>{version}</code> 確定 → 採番 → 申請遷移</td></tr>
+<tr><td>POST</td><td><code>/api/journals/:id/cancel</code></td><td>ACCOUNTING（CONFIRMED）</td><td><code>{version, reason}</code> 確定取消</td></tr>
+<tr><td>POST</td><td><code>/api/journals/:id/reverse</code></td><td>ACCOUNTING（EXPORTED）</td><td><code>{version, entry_date, reason}</code> 反対仕訳（201。新仕訳 + <code>original</code>）</td></tr>
+<tr><td>DELETE</td><td><code>/api/journals/:id</code></td><td>ACCOUNTING（DRAFT）</td><td>破棄（204。<code>{version}</code> 任意）</td></tr>
+</tbody>
+</table>
+
+<h4>管理（<code>src/api/admin.js</code> → <code>services/admin.js</code>。すべて ADMIN）</h4>
+<table class="small">
+<thead><tr><th style="width:8%">メソッド</th><th style="width:30%">パス</th><th style="width:12%">権限</th><th>概要</th></tr></thead>
+<tbody>
+<tr><td>GET / POST</td><td><code>/api/admin/{users | departments | accounts | tax-codes | categories | payment-methods | roles | approval-routes | journal-templates}</code></td><td>ADMIN</td><td>一覧（<code>?is_active=&amp;q=&amp;limit=&amp;offset=</code> + マスタ別の絞り込み。無効を含む）/ 作成（201 + <code>warnings</code>）。<code>MASTER_PATHS</code> で 9 マスタ分を一括登録</td></tr>
+<tr><td>GET / PUT / DELETE</td><td><code>/api/admin/&lt;master&gt;/:pk</code></td><td>ADMIN</td><td>accounts / tax-codes / roles は <code>:code</code>（<code>requireCode</code>: 英数字・_・- 50 文字以内）、他は <code>:id</code>。PUT は部分更新。DELETE は参照なしなら物理削除、参照あり（FK・JSON とも）は 409 <code>IN_USE</code>。users は無効化のみ、システムロールは削除不可</td></tr>
+<tr><td>POST</td><td><code>/api/admin/users/:pk/reset-password</code></td><td>ADMIN</td><td><code>{new_password?}</code>（省略時 12 文字生成し応答で 1 回だけ返す）→ <code>must_change_password=1</code>、当該ユーザーのセッション全削除</td></tr>
+<tr><td>GET</td><td><code>/api/admin/audit-logs?from=&amp;to=&amp;user_id=&amp;action=&amp;target_type=&amp;target_id=&amp;q=&amp;limit=&amp;offset=</code></td><td>ADMIN</td><td>監査ログ（追記専用。UPDATE / DELETE の API は無い）</td></tr>
+<tr><td>GET / PUT</td><td><code>/api/admin/settings</code></td><td>ADMIN</td><td>5 キー（付録 C）。PUT は差分のみ更新し <code>changed[]</code> を返す。監査 <code>SETTINGS_UPDATE</code>（before / after）</td></tr>
+<tr><td>POST</td><td><code>/api/admin/backup</code></td><td>ADMIN</td><td><code>VACUUM INTO 'data/backup-YYYYMMDD-HHmmss.db'</code> → <code>{file_name, path, size_bytes, created_at}</code></td></tr>
+</tbody>
+</table>
+
+<h3>10.2 共通規約</h3>
+<table class="small">
+<thead><tr><th style="width:18%">項目</th><th>規約（実装箇所）</th></tr></thead>
+<tbody>
+<tr><td>必須ヘッダ（CSRF）</td><td>読取・書込みを問わず <code>/api</code> は <code>X-Requested-With: fetch</code> 必須（欠落 400）。<code>Sec-Fetch-Site</code> が <code>cross-site</code> / <code>same-site</code> なら 403（<code>same-origin</code> / <code>none</code> / 未送信は許可）。Host ヘッダが <code>allowedHosts</code> に無ければ 400 <code>BAD_HOST</code>（<code>src/router.js #dispatch</code>）</td></tr>
+<tr><td>ボディ</td><td>POST / PUT / DELETE のみ読取（<code>util.readJsonBody</code>）。<code>Content-Type: application/json</code> 必須（違反 415）、上限 1 MiB（413）、構文エラー 400、ボディ無しは <code>{}</code>、JSON がオブジェクト以外（文字列・数値・真偽値・配列）は 400</td></tr>
+<tr><td>エラー形式</td><td><code>{ "error": { "code": "…", "message": "…", "details": [...] } }</code>。<code>details</code> は無いときも <code>[]</code>。422 の項目別エラーは <code>[{path, field, message}]</code>（reports / approvals 系は <code>field</code>、journals / admin 系は <code>path</code> と <code>field</code> の両方。画面は <code>path ?? field</code> で紐付け）。<code>JOURNAL_UNBALANCED</code> / <code>STALE_VERSION</code> / <code>STATE_CHANGED</code> / <code>LOCKED</code> の <code>details</code> はオブジェクト</td></tr>
+<tr><td>HTTP ステータス</td><td>400（構文・ヘッダ欠落・Host）/ 401 <code>UNAUTHORIZED</code> / 403 <code>FORBIDDEN</code>・<code>SELF_APPROVAL_FORBIDDEN</code> / 404 <code>NOT_FOUND</code>（未知の API・不正な id も 404。405 は使わない）/ 409（<code>STALE_VERSION</code>・<code>STATE_CHANGED</code>・<code>IN_USE</code>・<code>LAST_ADMIN</code>・<code>JOURNAL_DRAFT_EXISTS</code>・<code>PAYMENT_EXISTS</code>）/ 413 / 415 / 422（業務検証）/ 429 <code>LOCKED</code> / 500 <code>INTERNAL</code>。コード一覧は付録 B</td></tr>
+<tr><td>ページング</td><td><code>util.paginate(query)</code>: <code>limit</code> 既定 50・最大 500、<code>offset</code> 既定 0。応答は <code>{items: [], total: n}</code>（多くは <code>limit / offset</code> も付く）</td></tr>
+<tr><td>版チェック（楽観ロック）</td><td>submit / withdraw / cancel / PUT reports、PUT journals / confirm / cancel / reverse はボディに <code>{version}</code> 必須。不一致は 409 <code>STALE_VERSION</code>（<code>details.current_version</code>）。状態が進んでいた場合は 409 <code>STATE_CHANGED</code>（<code>details: {status, last_action, last_actor_name, last_at}</code>）</td></tr>
+<tr><td>成功応答</td><td>ハンドラの戻り値がオブジェクトなら 200 JSON、<code>{status: 201, json}</code> で 201、<code>HttpResponse</code> / Buffer でそのまま送信（CSV）、<code>undefined</code> / <code>null</code> で 204。API 応答は常に <code>Cache-Control: no-store</code>。状態を変える申請系 API は更新後の申請詳細を返す（再取得不要）</td></tr>
+<tr><td>日時・数値の表現</td><td>日時 <code>YYYY-MM-DDTHH:mm:ss+09:00</code>、日付 <code>YYYY-MM-DD</code>、真偽 0/1、金額は整数。ID は number</td></tr>
+<tr><td>監査</td><td>すべての書込み API はトランザクション内で <code>audit(ctx, action, targetType, targetId, detail)</code> を記録（失敗時は共にロールバック）。<code>LOGIN_FAIL / LOGIN_LOCKED / ACCESS_DENIED</code> は tx 外で記録</td></tr>
+<tr><td>ルート照合</td><td>登録順に「メソッド一致・セグメント数一致・静的セグメント一致」で最初のルート。末尾スラッシュは無視。パスパラメータは <code>requireId()</code>（正の整数、失敗 404）/ <code>requireCode()</code> で検証</td></tr>
+</tbody>
+</table>
+
+<h3>10.3 主要 API の入出力例</h3>
+<p><code>docs/dev/API_SHAPES.md</code> から要点を抜粋します（値はデモデータの実測。省略箇所は <code>…</code>）。</p>
+
+<h4>例 1: 提出 <code>POST /api/reports/3/submit</code>（デモ #3 の再提出。応答は申請詳細）</h4>
+<pre><code>// 送信（#3 は投入直後 version=3。ウォークスルー ① で日付を修正・保存すると 4 になり、その値で再提出する）
+{ "version": 4, "comment": "日付修正しました" }
+// 200
+{ "id": 3, "report_no": "EXP-2026-00006", "applicant_id": 5, "applicant_name": "山田 花子",
+  "department_id": 2, "department_name": "営業部", "title": "打合せ会議費",
+  "total_amount": 8640, "total_tax": 730, "status": "PENDING", "round": 2,
+  "route_id": 4, "route_code": "R_STD", "route_name": "標準", "current_step": 1, "current_step_name": "部門長承認",
+  "version": 5, "requires_payment": 1, "reimburse_amount": 8640,
+  "can": { "edit": 0, "delete": 0, "submit": 0, "withdraw": 1, "cancel": 0, "copy": 1 },
+  "lines": [ { "seq": 1, "expense_date": "…", "category_name": "会議費", "tax_code": "T08", "amount": 3240, "tax_amount": 240, "net_amount": 3000, … },
+             { "seq": 2, "tax_code": "T10", "amount": 5400, "tax_amount": 490, … } ],
+  "tasks": [ { "round": 1, "seq": 1, "step_name": "部門長承認", "status": "RETURNED", "acted_by_name": "佐藤 一郎", "comment": "日付が領収書と不一致", … },
+             { "round": 1, "seq": 2, "step_name": "経理確認", "status": "CANCELLED", … },
+             { "round": 2, "seq": 1, "step_name": "部門長承認", "approver_type": "DEPT_MANAGER", "mode": "ANY", "status": "PENDING", "is_current": 1,
+               "candidates": [ { "user_id": 4, "name": "佐藤 一郎", "is_active": 1, "is_delegate": 0, "delegate_user_id": null, "acted_at": null } ] },
+             { "round": 2, "seq": 2, "step_name": "経理確認", "approver_type": "ROLE", "approver_ref": "ACCOUNTING", "status": "PENDING",
+               "candidates": [ { "name": "高橋 誠", … }, { "name": "鈴木 恵", … } ] } ],
+  "history": [ …, { "round": 2, "action": "RESUBMIT", "actor_name": "山田 花子", "comment": "日付修正しました",
+                    "detail": { "route_code": "R_STD", "total_amount": 8640, "previous_status": "RETURNED", "previous_route_snapshot": { … } } } ],
+  "route_snapshot": { "code": "R_STD", "steps": [ { "seq": 1, "approver_type": "DEPT_MANAGER", "self_action": "ESCALATE", "on_empty": "SKIP", "skip_if_same_approver": 0 }, … ], "snapshot_at": "…" },
+  "latest_return": { "round": 1, "seq": 1, "comment": "日付が領収書と不一致", "actor_name": "佐藤 一郎", "step_name": "部門長承認", … } }
+// エラー: 422 NO_DEPARTMENT / NO_ROUTE / NO_APPROVER（details[0].step_name）/ VALIDATION（lines）、409 STATE_CHANGED / STALE_VERSION</code></pre>
+
+<h4>例 2: 承認待ち <code>GET /api/approvals/inbox</code>（senmu。ALL 1/2 のタスク）</h4>
+<pre><code>{ "items": [ { "task_id": 18, "report_id": 4, "report_no": "EXP-2026-00007", "title": "検証機材購入", "total_amount": 120000,
+               "submitted_at": "2026-09-02T…+09:00", "round": 1, "is_resubmit": 0,
+               "applicant_id": 7, "applicant_name": "伊藤 美咲", "department_id": 3, "department_name": "開発部",
+               "seq": 2, "total_steps": 3, "step_name": "役員承認", "mode": "ALL", "approver_type": "ROLE",
+               "is_delegate": 0, "candidate_count": 2, "acted_count": 1, "total_candidates": 2, "days_elapsed": 3 } ],
+  "total": 1 }
+// 承認: POST /api/approvals/18/approve { "comment": "" } → 申請詳細（status "PENDING"→"APPROVED" 等）。二重操作は 409 STATE_CHANGED</code></pre>
+
+<h4>例 3: 仕訳プレビュー <code>POST /api/journals/preview</code>（J_STD × 展示会出張 = デモ #2。投入日 2026-09-05 の実測）</h4>
+<pre><code>// 送信（保存済みテンプレート。#2 は承認中だがプレビューは申請の状態を問わない）
+{ "report_id": 2, "template_id": 1 }
+// 200
+{ "ok": true,
+  "report": { "id": 2, "report_no": "EXP-2026-00008", "title": "展示会出張", "status": "PENDING", "total_amount": 15000, "total_tax": 1363, "requires_payment": 1, … },
+  "template": { "id": 1, "code": "J_STD", "name": "標準（税抜経理）", "event": "APPROVAL", "tax_mode": "EXCLUSIVE", "entry_date_source": "APPROVED_AT" },
+  "entry": { "event": "APPROVAL", "entry_date": "2026-09-05", "entry_date_source": "APPROVED_AT",   // decided_at が NULL のため当日で代替
+             "description": "経費精算 EXP-2026-00008 山田 花子", "total_debit": 15000, "total_credit": 15000 },
+  "lines": [
+    { "seq": 1, "rule_seq": 1, "side": "DR", "account_code": "6110", "account_name": "旅費交通費", "department_code": "SALES", "tax_code": "T10", "tax_rate": 10, "tax_amount": 0, "tax_calc_kind": "SEPARATE", "amount": 9091, "description": "旅費交通費", "source_line_ids": [2] },
+    { "seq": 2, "rule_seq": 1, "side": "DR", "account_code": "6140", "account_name": "会議費", "amount": 4546, "tax_code": "T10", "tax_calc_kind": "SEPARATE", "source_line_ids": [3], … },
+    { "seq": 3, "rule_seq": 2, "side": "DR", "account_code": "1310", "account_name": "仮払消費税", "amount": 1363, "tax_code": "T10", "tax_calc_kind": "NA", "description": "仮払消費税 課税仕入10%", "source_line_ids": [2, 3], … },
+    { "seq": 4, "rule_seq": 3, "side": "CR", "account_code": "2110", "account_name": "未払金", "amount": 15000, "partner_user_id": 5, "partner_name": "山田 花子", "tax_code": null, "tax_calc_kind": "NA", "description": "立替払い", … } ],
+  "totals": { "debit": 15000, "credit": 15000, "difference": 0 }, "warnings": [] }
+// 422 JOURNAL_UNBALANCED（仮払消費税行を外した場合）
+{ "error": { "code": "JOURNAL_UNBALANCED", "message": "借方合計 13,637 と貸方合計 15,000 が一致しません（差額 1,363、貸方が大きい）",
+  "details": { "difference": -1363, "total_debit": 13637, "total_credit": 15000, "uncovered_lines": { "DR": [], "CR": [] },
+               "breakdown": [ { "account_code": "6110", "tax_code": "T10", "debit": 9091, "credit": 0, "difference": 9091 }, … ],
+               "hints": [ "全明細が両側で採用されています。amount_source の組合せ（GROSS = NET + TAX）が DR と CR で揃っているか確認してください" ],
+               "entry": { … }, "lines": [ … ] } } }</code></pre>
+
+<h4>例 4: ルートテスト <code>POST /api/admin/approval-routes/test</code>（R_HIGH、申請者 ito、150,000）</h4>
+<pre><code>// 送信（route を省略 = 保存済みルート群で選択。編集画面は route に未保存定義を付けて送る）
+{ "applicant_id": 7, "amount": 150000, "category_ids": [], "payment_method_ids": [] }
+// 200
+{ "matched_route": { "id": 1, "code": "R_HIGH", "name": "高額申請", "priority": 10, "is_default": 0 },
+  "matched": true, "by_default": false, "shadowed_by": [],
+  "steps": [
+    { "seq": 1, "step_name": "部門長承認", "approver_type": "DEPT_MANAGER", "mode": "ANY", "status": "PENDING", "skip_reason": null,
+      "candidates": [ { "user_id": 6, "name": "田中 健", "login_id": "tanaka", "is_active": 1, "is_delegate": 0 } ] },
+    { "seq": 2, "step_name": "役員承認", "approver_type": "ROLE", "approver_ref": "EXECUTIVE", "mode": "ALL", "status": "PENDING",
+      "candidates": [ { "name": "社長 太郎", … }, { "name": "専務 次郎", … } ] },
+    { "seq": 3, "step_name": "経理確認", "approver_type": "ROLE", "approver_ref": "ACCOUNTING", "mode": "ANY", "status": "PENDING",
+      "candidates": [ { "name": "高橋 誠", … }, { "name": "鈴木 恵", … } ] } ],
+  "warnings": [], "errors": [],
+  "subject": { "total_amount": 150000, "department_id": 3, "department_ancestor_ids": [1], "category_ids": [], "payment_method_ids": [],
+               "applicant_id": 7, "applicant_role_codes": [], "applicant_name": "伊藤 美咲", "submit_date": "2026-09-05" } }</code></pre>
+
+<!-- ================================================================ -->
+<h2 id="s11">11. セキュリティ設計</h2>
+<p>ローカル PC で <code>127.0.0.1</code> にのみ待ち受ける前提ですが、他 PC への公開（<code>host=0.0.0.0</code>）も設定で可能なため、Web アプリとして標準的な防御を実装しています。すべてサーバ側で判定し、フロントの出し分けは利便性のためだけに使います。</p>
+
+<h3>11.1 認証（パスワード）</h3>
+<table class="small"><thead><tr><th style="width:20%">項目</th><th>設計（<code>src/auth.js</code>）</th></tr></thead><tbody>
+<tr><td>ハッシュ</td><td>scrypt（N=16384, r=8, p=1, 64 byte、<code>maxmem = 128 × N × r × 2</code>）+ 16 byte ランダム salt。<code>users.password_salt / password_hash</code> に hex で保存。照合は <code>crypto.timingSafeEqual</code>。非同期 <code>crypto.scrypt</code> を Promise 化し、tx の外で await</td></tr>
+<tr><td>ポリシー</td><td><code>passwordPolicy()</code>: 8〜128 文字、英字と数字を各 1 文字以上、<code>login_id</code> と同一不可、前後空白不可</td></tr>
+<tr><td>変更・初期化</td><td><code>PUT /auth/password</code> は current 不一致で 422 <code>WRONG_PASSWORD</code>（ログインガードのカウンタを共用）、成功で他セッション全削除。<code>POST /admin/users/:id/reset-password</code> は 12 文字を生成して応答で 1 回だけ返し <code>must_change_password=1</code>、当該ユーザーのセッション全削除。ユーザー作成時も常に <code>must_change_password=1</code></td></tr>
+<tr><td>デモと実運用</td><td><code>demoMode=true</code> でデモアカウント 9 件を投入しログイン画面にヒント表示。実運用は <code>demoMode=false</code> の新規 DB で admin のみ作成し、初期パスワードを起動時の標準出力に 1 回表示 → 初回ログインで変更を強制</td></tr>
+</tbody></table>
+
+<h3>11.2 セッション</h3>
+<table class="small"><thead><tr><th style="width:20%">項目</th><th>設計</th></tr></thead><tbody>
+<tr><td>発行</td><td><code>token = randomBytes(32).toString('base64url')</code>。DB には <code>sessions.id = sha256(token)</code> の hex のみ保存（平文は保存しない）。ログイン成功時は受信 Cookie に対応する行を削除してから新規発行（セッション固定化対策。<code>api/auth.js</code>）</td></tr>
+<tr><td>Cookie</td><td><code>ewf_session=&lt;token&gt;; HttpOnly; SameSite=Lax; Path=/; Max-Age=sessionHours×3600</code>。<code>cookieSecure=true</code> のときのみ <code>Secure</code>（HTTPS リバースプロキシ配下用）</td></tr>
+<tr><td>検証</td><td>毎リクエスト <code>verifySession()</code> が <code>sessions JOIN users</code> で <code>expires_at &gt; now</code> かつ <code>users.is_active = 1</code> を確認し <code>ctx.user</code> を組み立てる（<code>buildUserContext</code>: roles / is_manager_of / must_change_password 等）。<code>last_seen_at</code> は 60 秒以上経過時のみ更新。有効期限は絶対 12 時間（スライドなし）</td></tr>
+<tr><td>失効</td><td>logout は行削除 + <code>Max-Age=0</code>。パスワード変更で他セッション全削除。ADMIN による無効化・ロール変更・パスワード初期化で当該ユーザーの全セッション削除（対象が操作者自身なら現セッションは残す）。期限切れはログイン処理の冒頭で <code>cleanupSessions()</code></td></tr>
+</tbody></table>
+
+<h3>11.3 ログインガード</h3>
+<p><code>loginGuard</code>（プロセス内 Map。key = <code>login_id.trim().toLowerCase()</code>、値 <code>{fails, firstAt, lockedUntil}</code>）で、5 分窓に 5 回失敗すると 5 分間ロックします。手順: (1) ロック中は scrypt を実行せず 429 <code>LOCKED</code>（<code>details.retry_after_sec</code> と <code>Retry-After</code> ヘッダ）、(2) ユーザーが存在しない／無効でも固定ダミーハッシュで scrypt を実行し所要時間を揃える、(3) 失敗は常に 401「ログインIDまたはパスワードが違います」、(4) 成功で key を削除、(5) <code>login_id</code> が 50 文字超は scrypt もガード記録も行わず 422、(6) 窓外かつロック満了のエントリは <code>sweepLoginGuard()</code> で掃除。監査は <code>LOGIN_OK / LOGIN_FAIL / LOGIN_LOCKED</code>。ロックはサーバ再起動で解除されます（永続化しない）。</p>
+
+<h3>11.4 CSRF・Host 検証・レスポンスヘッダ・静的配信</h3>
+<table class="small"><thead><tr><th style="width:20%">項目</th><th>設計（<code>src/router.js</code> / <code>server.js</code>）</th></tr></thead><tbody>
+<tr><td>CSRF</td><td>三重防御: ① Cookie は <code>SameSite=Lax</code>、② <code>/api</code> は <code>X-Requested-With: fetch</code> 必須（フォーム送信や単純リクエストでは付与できない。欠落 400）、③ <code>Sec-Fetch-Site</code> が <code>cross-site</code> / <code>same-site</code> なら 403。フロントの <code>core/api.js</code> が全リクエストに ② と <code>credentials: 'same-origin'</code> を付ける</td></tr>
+<tr><td>Host 検証</td><td><code>isHostAllowed()</code>: Host ヘッダのホスト部（ポート除く。<code>[::1]</code> 形式対応）が <code>allowedHosts</code> に無ければ API は 400 <code>BAD_HOST</code>、静的は <code>400 Bad Host</code>（DNS リバインディング対策）</td></tr>
+<tr><td>レスポンスヘッダ</td><td>全応答に <code>X-Content-Type-Options: nosniff</code>、<code>X-Frame-Options: DENY</code>、<code>Referrer-Policy: no-referrer</code>、<code>Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'</code>。API は <code>Cache-Control: no-store</code>、静的は <code>no-cache</code></td></tr>
+<tr><td>静的配信</td><td><code>serveStatic()</code>: GET / HEAD のみ。<code>decodeURIComponent</code> 失敗・NUL 文字・<code>.</code> 始まりのセグメントは 404。<code>path.resolve(publicDir, '.' + pathname)</code> が <code>publicDir + sep</code> で始まらなければ 404（ディレクトリトラバーサル対策）。MIME は固定表（html / js / mjs / css / svg / ico / png / woff2）、未知拡張子は 404。<code>/</code> → <code>index.html</code></td></tr>
+<tr><td>待受</td><td>既定 <code>127.0.0.1</code>。他 PC 公開時は <code>allowedHosts</code> の追加とデモパスワード変更が前提</td></tr>
+</tbody></table>
+
+<h3>11.5 認可</h3>
+<ul>
+<li><strong>ルート単位</strong>: <code>router.add()</code> の <code>auth</code>（public / user / ADMIN / ACCOUNTING / 配列）。未ログイン 401、ロール不足 403 + 監査 <code>ACCESS_DENIED</code>（ルータが tx 外で記録）。</li>
+<li><strong>行単位</strong>: services で判定。申請は本人のみ編集・提出・取下げ・取消・複製・削除（<code>assertApplicant</code>）。詳細閲覧は <code>canView()</code>（本人 / いずれかの round の候補者 / 履歴の actor / ADMIN / ACCOUNTING（他人の DRAFT を除く））。承認は候補者（委任先含む）または ADMIN 代理（<code>act()</code> の事前判定）。候補外の一般ユーザーは 403 + <code>ACCESS_DENIED</code>。</li>
+<li><strong>閲覧範囲</strong>: <code>GET /reports?scope=all</code> は ACCOUNTING / ADMIN のみ。ACCOUNTING は他人の DRAFT を含まない。</li>
+<li><strong>自己承認の禁止</strong>: 申請者本人は ⑤ で候補から除外（<code>self_action=ALLOW</code> を明示した場合のみ許可）。代理承認で申請者本人を被代理者にする・ADMIN 自身の申請への代理は 403 <code>SELF_APPROVAL_FORBIDDEN</code>。</li>
+<li><strong>LAST_ADMIN</strong>: 最後の有効 ADMIN の無効化・ADMIN ロール剥奪・自分自身の無効化は 409 <code>LAST_ADMIN</code>（<code>services/admin.js updateUser / disableUser</code>）。管理者不在で設定変更ができなくなる事態を防ぎます。</li>
+<li><strong>フロント側</strong>: <code>app.js dispatch()</code> がロール不足なら「権限がありません」を表示し、<code>must_change_password=1</code> なら <code>#/account</code> 以外へ遷移させません。API 側の判定が常に優先です。</li>
+</ul>
+
+<h3>11.6 入力検証と XSS / インジェクション対策</h3>
+<table class="small"><thead><tr><th style="width:20%">項目</th><th>設計</th></tr></thead><tbody>
+<tr><td>サーバ側検証</td><td>型・必須・長さ・金額範囲（1〜99,999,999）・日付妥当性（<code>isDateStr</code>）・マスタ存在と有効性・税区分の有効期間・インボイス番号形式・comment 1,000 文字・仕訳行 1,000 行・login_id 50 文字。<code>POST/PUT /reports</code> は許可フィールドのみ受け付け、<code>total_amount / status / applicant_id / report_no / route_id</code> はサーバ計算で上書き不可。ルート・テンプレートの JSON は <code>validateRoute / validateTemplate</code> を通した正規化結果を再 <code>JSON.stringify</code> して保存</td></tr>
+<tr><td>SQL インジェクション</td><td>SQL はすべてプレースホルダ（<code>db.run / get / all</code> が <code>util.bind()</code> で正規化）。<code>refs.js</code> の JSON パスに使うキー名は <code>safeKey()</code>（<code>^[a-z_]+$</code>）で固定表の値のみ許可</td></tr>
+<tr><td>XSS</td><td>フロントは <code>ui.el()</code>（<code>textContent</code>）で DOM を組み立て、<code>innerHTML</code> / <code>style=</code> / <code>on*=</code> / <code>javascript:</code> を使わない。CSP <code>script-src 'self'; style-src 'self'</code> でインラインを構造的に禁止。<code>index.html</code> にインライン script / style なし</td></tr>
+<tr><td>テンプレートのコード実行</td><td>プレースホルダ展開は正規表現置換のみ（<code>Function</code> / <code>eval</code> 不使用）。未知名は保存時エラー</td></tr>
+<tr><td>CSV インジェクション</td><td><code>csvText()</code> が先頭 <code>= + - @ タブ CR</code> に <code>'</code> を前置</td></tr>
+<tr><td>その他</td><td>ボディ 1 MiB 上限、JSON 列 64 KB 上限（413）、部門階層の深さ上限 20（循環検出）、セッショントークン長 200 超は無視、監査ログの detail からパスワード系列を除外</td></tr>
+</tbody></table>
+
+<h3>11.7 監査ログ</h3>
+<p><code>audit_logs</code> は追記専用で、UPDATE / DELETE の API はありません。成功系は同一 tx 内（失敗時は共にロールバック）、<code>LOGIN_FAIL / LOGIN_LOCKED</code>（ログインハンドラ内の tx 前）と <code>ACCESS_DENIED</code>（ルータの権限判定、または services の事前判定）は tx の外で記録します。<code>detail_json</code> の形はマスタ更新 <code>{before, after}</code>（password_hash / password_salt は除外）、承認 <code>{task_id, round, seq, comment, on_behalf_of_user_id, on_behalf, credited_principal_ids, result_status}</code>、CSV 出力 <code>{count, from, to, status, mark_exported, line_count}</code>、ログイン失敗 <code>{login_id, fails}</code> です。action の全一覧は付録 A、閲覧は <code>#/admin/audit</code>（<code>GET /admin/audit-logs</code>）です。</p>
+
+<!-- ================================================================ -->
+<h2 id="s12">12. テスト</h2>
+<p>テストは Node.js 標準のテストランナー（<code>node --test</code>）だけで書かれ、外部パッケージを使いません。API テストは <code>tests/helpers.js startTestServer()</code> が一時ディレクトリに DB を作って <code>startServer({port: 0, demoMode: true})</code> を in-process 起動し、<code>makeClient()</code>（Cookie ジャー + <code>X-Requested-With</code> 自動付与）で実際の HTTP を通します。画面テストは <code>tests/frontend-dom.js</code> の最小 DOM シムでページモジュールを実際に描画します。</p>
+
+<h3>12.1 テスト観点表</h3>
+<table class="small">
+<thead><tr><th style="width:30%">観点</th><th style="width:26%">対象</th><th style="width:18%">テストファイル</th><th>主な確認内容</th></tr></thead>
+<tbody>
+<tr><td>日時・バインド正規化・税計算・年度・採番・CSV セル・検証ヘルパ</td><td><code>src/util.js</code>、<code>src/db.js tx()</code></td><td><code>tests/util.test.js</code></td><td>FLOOR / ROUND / 控除割合、ΣNET + ΣTAX = ΣGROSS、<code>nextSequence</code> のロールバック、tx の入れ子と非同期拒否、<code>csvText</code> のエスケープ、<code>paginate</code> 上限</td></tr>
+<tr><td>認証・セッション・ログインガード・CSRF・Host・ボディ検査・静的配信・ヘッダ・ルータ戻り値・シードの既定値</td><td><code>src/auth.js</code>、<code>src/router.js</code>、<code>server.js</code>、<code>src/api/auth.js</code>、<code>src/seed.js</code></td><td><code>tests/auth.test.js</code></td><td>Cookie 属性、大文字小文字無視、同一 401、5 回失敗で 429 + Retry-After、固定化対策、無効化で既存セッション無効、X-Requested-With 欠落 400、Sec-Fetch-Site、BAD_HOST、415 / 400 / 413、CSP 等のヘッダ、<code>demoMode=false</code> の初期 admin</td></tr>
+<tr><td>ルート条件・選択・部門長解決・ステップ実体化 ①〜⑦・ALL 完了・委任・validateRoute</td><td><code>src/engines/approval.js</code>、<code>public/js/shared/validate-route.mjs</code></td><td><code>tests/approval-engine.test.js</code></td><td>半開区間、配下部門、priority / id 順、default、shadowed_by、深さ上限 20、ESCALATE / SKIP / ALLOW、on_empty、委任の期間と本人由来委任先の除外、SAME_APPROVER、R_HIGH の期待、64 KB 超</td></tr>
+<tr><td>仕訳生成・実効グループキー・税区分分割・支払方法混在・J_PAY・貸借不一致ヒント・税科目・0 円行・tax_calc_kind・プレースホルダ・validateTemplate</td><td><code>src/engines/journal.js</code>、<code>public/js/shared/validate-template.mjs</code></td><td><code>tests/journal-engine.test.js</code></td><td>SPEC 7.2 の 4 行と金額、NET の合算（再計算ではない）、T08 / T10 分割、2110 / 2130 自動分割、NO_TARGET_LINES、uncovered_lines と breakdown、TAX_ACCOUNT_MISSING、INCLUDED / NA、7.1 の検証表</td></tr>
+<tr><td>申請 API・承認 API・ダッシュボード・ルートテスト・楽観ロック・権限・委任スナップショット・代理承認</td><td><code>src/services/reports.js</code>、<code>services/approvals.js</code>、<code>api/dashboard.js</code></td><td><code>tests/reports-api.test.js</code></td><td>422 details 形式、自動計算、標準ルートの提出 → 承認、差戻し → 再提出 round=2、取下げ → 取消、R_HIGH の ALL 1/2 → 2/2、無効化された未行動者、SELF + SAME_APPROVER、ESCALATE、提出エラー 5 種、代理承認と 403、委任（期限切れ・提出後設定・別人・複数委任元・委任元処理済み）、ADMIN 兼候補者、comment 1,000 文字、ACCOUNTING の DRAFT 閲覧制限、scope / ページング</td></tr>
+<tr><td>仕訳 API（pending-reports / preview / generate / update / confirm / cancel / reverse / delete / exports / templates）</td><td><code>src/services/journals.js</code>、<code>api/journals.js</code></td><td><code>tests/journals-api.test.js</code></td><td>権限 403 / 401、JOURNAL_DRAFT_EXISTS、STALE_VERSION、採番と JOURNALIZED、J_PAY → PAID、PAYMENT_EXISTS、再生成の続き番号、AUTO_PAID、CSV の 20 列・BOM・CRLF・引用符・mark_exported・監査、反対仕訳、tax_calc_kind 既定、1,000 行上限</td></tr>
+<tr><td>管理 API（9 マスタ CRUD・IN_USE・LAST_ADMIN・affected_tasks・findJsonRefs・reset-password・settings・audit-logs・backup）</td><td><code>src/services/admin.js</code>、<code>src/refs.js</code>、<code>api/admin.js</code></td><td><code>tests/admin-api.test.js</code></td><td>非オブジェクト JSON 400、JSON 参照の検出と無効定義の除外、生成パスワードでログイン、ロール変更でセッション削除、部門の循環・深さ、settlement_type 変更の IN_USE、システムロール、ルート / テンプレートの保存検証と 413、既定の自動解除、監査 SETTINGS_UPDATE、VACUUM INTO</td></tr>
+<tr><td>マイグレーション v1 → v2</td><td><code>src/db.js migrate()</code></td><td><code>tests/db-migration.test.js</code></td><td>v1 DB に <code>delegate_user_id</code> が追加され、委任先行のある未行動の委任元行だけ補完される</td></tr>
+<tr><td>デモデータの再現（SPEC 10.2 / 10.3）</td><td><code>src/seed-samples.js</code></td><td><code>tests/seed-samples.test.js</code></td><td>12 件の状態・現在ステップ・候補者・仕訳（#5 確定 / #9 DRAFT / #10 AUTO_PAID）・各アカウントの見え方・二重投入防止</td></tr>
+<tr><td>デモウォークスルー ①〜⑤ と 11.7 の追加項目</td><td>全層（HTTP 経由）</td><td><code>tests/e2e.test.js</code></td><td>再提出 → 承認 → 仕訳（T08 / T10 分割）→ 確定 → 支払仕訳 → CSV（BOM・20 列・エスケープ）→ ルートテスト → 監査ログ。403、代理承認、確定取消、反対仕訳、PAYMENT_EXISTS</td></tr>
+<tr><td>CLI（Node 版検査・<code>--reset-demo</code>）</td><td><code>server.js</code>（子プロセス起動）</td><td><code>tests/server-cli.test.js</code></td><td><code>node:sqlite</code> 不可時の日本語メッセージと exit 1、停止中の再シード成功、稼働中は「初期化に失敗しました」で exit 1（Windows のみ）</td></tr>
+<tr><td>フロント（明細グリッド 2 段・無効マスタの保持・多重送信ガード・日付列・税計算区分・モーダル全閉・isCurrent）</td><td><code>public/js/pages/*.js</code>、<code>core/ui.js</code>、<code>core/store.js</code></td><td><code>tests/frontend-pages.test.js</code>（+ <code>tests/frontend-dom.js</code>）</td><td>上段 8 列 / 下段の項目、行操作と合計、422 の紐付け、「名称（無効）」の保持と 422、保存 → 提出の合流、Enter 連打、YYYY/MM/DD、仮払消費税行の NA 維持、<code>closeAllModals</code>、古いディスパッチの無視</td></tr>
+</tbody>
+</table>
+
+<h3>12.2 実行方法</h3>
+<pre><code>cd C:\Users\HideoA\Desktop\Calude\expense-workflow
+node --disable-warning=ExperimentalWarning --test "tests/**/*.test.js"
+:: npm test と同じ。結果を保存する場合:
+node --disable-warning=ExperimentalWarning --test "tests/**/*.test.js" --test-reporter=spec &gt; docs\test-result.txt 2&gt;&amp;1</code></pre>
+<ul>
+<li>テストは一時ディレクトリ（<code>tests/helpers.js SCRATCH_DIR</code>。環境変数 <code>EWF_TEST_SCRATCH</code> で変更可）に DB を作るため <code>data/expense.db</code> には影響せず、稼働中のサーバを止める必要もありません（ポートは自動割当）。</li>
+<li><code>loginGuard</code> はプロセス内共有のため、ロックを起こすテストの後は <code>loginGuard.clear()</code> しています。</li>
+<li>CSV の BOM はブラウザ / undici の <code>text()</code> が除去するため、テストは <code>arrayBuffer()</code> でバイト列を確認しています。</li>
+</ul>
+
+<h3>12.3 テスト結果</h3>
+<p><code>docs/test-result.txt</code>（<code>--test-reporter=spec</code> の出力。2026-09-05 実行）の末尾の集計を転記します。全文は <a href="test-result.txt" target="_blank" rel="noopener">docs/test-result.txt</a> を参照してください。</p>
+<table class="small" style="width:auto;min-width:50%">
+<thead><tr><th>項目</th><th class="num">件数</th></tr></thead>
+<tbody>
+<tr><td>tests</td><td class="num">237</td></tr>
+<tr><td>suites</td><td class="num">54</td></tr>
+<tr><td>pass</td><td class="num">237</td></tr>
+<tr><td>fail</td><td class="num">0</td></tr>
+<tr><td>cancelled / skipped / todo</td><td class="num">0 / 0 / 0</td></tr>
+<tr><td>duration_ms</td><td class="num">15,700</td></tr>
+</tbody>
+</table>
+<p>テストファイルは 12 本（<code>admin-api / approval-engine / auth / db-migration / e2e / frontend-pages / journal-engine / journals-api / reports-api / seed-samples / server-cli / util</code>）です。<code>server-cli.test.js</code> の「稼働中は削除できない」ケースは Windows 以外では <code>skip</code> 条件付きですが、本 PC（Windows）では実行されています。</p>
+
+<!-- ================================================================ -->
+<h2 id="s13">13. 既知の制約と拡張案</h2>
+<p>SPEC 14 章の範囲外事項と、実装・レビュー（v1.3、I0 統合メモ）で残った事項をまとめます。「拡張案」は将来実装する場合の設計メモであり、現行版には含まれません。</p>
+
+<h3>13.1 範囲外と将来拡張（SPEC 14 章）</h3>
+<table class="small">
+<thead><tr><th style="width:20%">項目</th><th style="width:36%">範囲外とする理由</th><th>拡張案（設計メモ）</th></tr></thead>
+<tbody>
+<tr><td>領収書・証憑の添付</td><td>ファイル保存・MIME 検証・容量・表示の実装量が大きく、承認設計・仕訳設計というコア要件と無関係。領収書は明細の <code>payee</code> / <code>invoice_no</code> で紐付け、原本は社内保管</td><td><code>attachments(report_id, line_id, file_name, mime, size, sha256, blob)</code>。MIME はマジックナンバー検証、1 ファイル 5 MB</td></tr>
+<tr><td>まとめ払い（複数申請の合算振込・振込データ出力）</td><td>PAID が申請単位、<code>journal_entries.report_id</code> が 1:1 の前提。合算は多対多化と支払バッチ画面が必要</td><td><code>payment_batches</code> / <code>payment_batch_items</code> を追加し、REIMBURSE 明細を申請横断で合算。J_PAY 相当のテンプレートを batch 単位で評価</td></tr>
+<tr><td>法人カードの月次引落消込</td><td>引落額は締め日と明細合計がずれ、会計ソフト側の引落仕訳と二重計上になる</td><td>会計ソフト側で 2130 を消込む運用。将来はカード明細 CSV 取込と突合画面</td></tr>
+<tr><td>仮払金の交付・差額精算（返金 / 追加支給）</td><td><code>ADV</code> は仮払金 1320 を費用額分だけ取り崩す用途のみ</td><td><code>expense_reports.advance_amount</code> と PAYMENT 用 <code>amount_source=ADVANCE_BALANCE</code>（仮払額 − ADV 明細合計。正なら DR 1110 / CR 1320、負なら DR 1320 / CR 2110）</td></tr>
+<tr><td>異種承認者の同時並列（部門長と経理を同時に）</td><td>現行は直列ステップのみ。並列は <code>current_step</code> の複数化と完了判定の再設計が必要</td><td>ステップに <code>parallel_group</code> を追加し、同一グループを同時 PENDING にする</td></tr>
+<tr><td>兼務（複数部門所属）</td><td>申請部門・部門長解決が一意でなくなる</td><td><code>user_departments</code> と申請時の部門選択</td></tr>
+<tr><td>Shift_JIS（CP932）CSV</td><td>Node 標準にエンコーダが無い（依存ゼロ維持）</td><td>Excel で別名保存。依存を許すなら <code>iconv-lite</code></td></tr>
+<tr><td>補助科目</td><td>CSV に予約列（7 列目）のみ</td><td><code>accounts</code> に <code>sub_accounts</code> を追加し行ルールに <code>sub_account_source</code></td></tr>
+<tr><td>HTTPS / 多要素認証</td><td>ローカル完結が前提</td><td>HTTPS リバースプロキシ配下で <code>cookieSecure=true</code></td></tr>
+<tr><td>通知（メール・チャット）</td><td>ローカル完結・依存ゼロ</td><td>ダッシュボードの要対応・承認待ち件数で代替</td></tr>
+</tbody>
+</table>
+
+<h3>13.2 実装上の制約・レビューで残った事項</h3>
+<table class="small">
+<thead><tr><th style="width:26%">事項</th><th>内容と現状の扱い</th></tr></thead>
+<tbody>
+<tr><td>画面幅と明細グリッドの横スクロール</td><td>申請作成 / 編集の明細グリッド（2 段構成）、仕訳詳細の行編集グリッド、設計画面の 2 カラム（左 766px / 右 348px）は 1,280px 幅で横スクロールが出ないように設計し、ヘッドレス Edge で確認しています。<code>styles.css</code> は 1,024px 以上を主対象とし（レスポンシブ分岐は 1,100 / 900 / 768px）、幅が足りない場合は各表が <code>.table-wrap</code>（<code>overflow: auto</code>）内で横スクロールになります（ページ全体は横に広がりません）。768px でのレイアウトは F0 の基盤画面以外は人の目で未確認です（<code>docs/dev/INTEGRATION_NOTES.md</code>）</td></tr>
+<tr><td>ログインロックの永続化</td><td><code>loginGuard</code> はプロセス内 Map のため、サーバ再起動で解除されます。永続ロックが必要なら <code>users</code> にロック列を追加します</td></tr>
+<tr><td>候補者の後発変更</td><td>提出後にユーザーを無効化しても候補者は再解決しません。<code>affected_tasks</code> の警告と ADMIN の代理承認で運用します。既存 DB を v2 へ移行した場合、補完されなかった委任先行は以後行動できません（同じく代理承認で救済）</td></tr>
+<tr><td>同時実行</td><td>単一プロセス・同期 SQLite のため、書込みは直列に処理されます。ローカル〜小規模 LAN 利用を想定しており、多人数の同時書込みで <code>busy_timeout=5000</code> を超える負荷は想定外です</td></tr>
+<tr><td>CSV ダウンロードの実ブラウザ確認</td><td>API とバイト列（BOM・20 列・エスケープ）は e2e で確認済みですが、<code>&lt;a download&gt;</code> のクリックはヘッドレスでは実行していません</td></tr>
+<tr><td>実端末での <code>start.cmd</code></td><td>ブラウザ自動起動と SmartScreen 警告の実端末確認は未実施です（README 9 章に手順を記載）</td></tr>
+<tr><td>422 details のキー</td><td>reports / approvals 系は <code>field</code>、journals / admin 系は <code>path</code> + <code>field</code> と担当ごとに差があります。フロントは両方を受けるため動作に影響はなく、統一のためのコード変更は行っていません</td></tr>
+<tr><td>デモデータ #8 の期待</td><td>SPEC 10.2 #8 は v1.2 で「部門長承認（takahashi 待ち）」に修正済みです。takahashi が承認すると <code>skip_if_same_approver</code> により経理確認がスキップされ即 APPROVED になります（機能どおりの挙動）</td></tr>
+<tr><td>`node:sqlite` の experimental 警告</td><td>起動コマンドに <code>--disable-warning=ExperimentalWarning</code> を付けています。将来の Node 版で警告が消えれば不要になります</td></tr>
+</tbody>
+</table>
+
+<!-- ================================================================ -->
+<h2 id="appA">付録 A 監査 action 一覧</h2>
+<p><code>src/services/admin.js AUDIT_ACTIONS</code>（監査ログ画面の絞り込み候補）と同じ一覧です。<code>target_type</code> はテーブル名（ルータの ACCESS_DENIED は <code>route</code>、バックアップは <code>database</code>）。</p>
+<table class="small">
+<thead><tr><th style="width:22%">action</th><th style="width:14%">記録位置</th><th style="width:18%">target_type</th><th>detail_json の主な内容 / 発生箇所</th></tr></thead>
+<tbody>
+<tr><td>LOGIN_OK</td><td>tx 内</td><td>users</td><td><code>{session_id(先頭 12 桁)}</code>。<code>api/auth.js</code></td></tr>
+<tr><td>LOGIN_FAIL</td><td>tx 外</td><td>users</td><td><code>{login_id, fails}</code>。user_id は存在すれば設定</td></tr>
+<tr><td>LOGIN_LOCKED</td><td>tx 外</td><td>users</td><td><code>{login_id}</code>。ロック中の試行</td></tr>
+<tr><td>LOGOUT</td><td>tx 内</td><td>users</td><td>—</td></tr>
+<tr><td>PASSWORD_CHANGE</td><td>tx 内</td><td>users</td><td>— （<code>PUT /auth/password</code>）</td></tr>
+<tr><td>PASSWORD_RESET</td><td>tx 内</td><td>users</td><td><code>{login_id, password_generated}</code>（パスワードは記録しない）</td></tr>
+<tr><td>REPORT_CREATE / REPORT_UPDATE / REPORT_DELETE</td><td>tx 内</td><td>expense_reports</td><td><code>services/reports.js create / update / remove</code></td></tr>
+<tr><td>REPORT_SUBMIT</td><td>tx 内</td><td>expense_reports</td><td><code>{report_no, round, route_code, status, total_amount, comment}</code></td></tr>
+<tr><td>REPORT_WITHDRAW / REPORT_CANCEL / REPORT_COPY</td><td>tx 内</td><td>expense_reports</td><td>取下げ / 取消 / 複製</td></tr>
+<tr><td>APPROVE / REJECT / RETURN</td><td>tx 内</td><td>expense_reports</td><td><code>{task_id, round, seq, comment, on_behalf_of_user_id, on_behalf, credited_principal_ids, result_status}</code>。<code>services/approvals.js act()</code></td></tr>
+<tr><td>JOURNAL_GENERATE / JOURNAL_UPDATE</td><td>tx 内</td><td>journal_entries</td><td>生成 / 行編集</td></tr>
+<tr><td>JOURNAL_CONFIRM</td><td>tx 内</td><td>journal_entries</td><td><code>{entry_no, event, report_id, report_no, report_status, total}</code></td></tr>
+<tr><td>JOURNAL_CANCEL / JOURNAL_REVERSE</td><td>tx 内</td><td>journal_entries</td><td><code>{entry_no, event, reason, report_id, report_status}</code>（反対仕訳は <code>reversal_entry_id / reversal_entry_no</code> も）</td></tr>
+<tr><td>JOURNAL_DELETE</td><td>tx 内</td><td>journal_entries</td><td>DRAFT の破棄</td></tr>
+<tr><td>JOURNAL_EXPORT</td><td>tx 内</td><td>journal_entries</td><td><code>{count, from, to, status, mark_exported, line_count}</code></td></tr>
+<tr><td>MASTER_CREATE</td><td>tx 内</td><td>各マスタのテーブル名</td><td><code>{after}</code></td></tr>
+<tr><td>MASTER_UPDATE</td><td>tx 内</td><td>同上</td><td><code>{before, after}</code>（変更が無い PUT は記録しない）</td></tr>
+<tr><td>MASTER_DISABLE</td><td>tx 内</td><td>同上</td><td>無効化 <code>{before, after}</code> / 物理削除 <code>{before, after: null, deleted: 1}</code></td></tr>
+<tr><td>SETTINGS_UPDATE</td><td>tx 内</td><td>app_settings</td><td><code>{before: {key: 旧値}, after: {key: 新値}}</code>。target_id は変更キーのカンマ区切り</td></tr>
+<tr><td>BACKUP</td><td>tx 内</td><td>database</td><td><code>{file_name, size_bytes}</code></td></tr>
+<tr><td>ACCESS_DENIED</td><td>tx 外</td><td>route / approval_tasks / expense_reports</td><td>ルータのロール不足 <code>{required}</code>、候補外の承認操作 <code>{reason: 'NOT_CANDIDATE', action}</code>、本人以外の申請操作・閲覧権限外・<code>scope=all</code> の権限不足 <code>{reason: 'NOT_APPLICANT' | 'NOT_VIEWER' | 'SCOPE_ALL'}</code>（<code>services/reports.js</code>）</td></tr>
+</tbody>
+</table>
+
+<!-- ================================================================ -->
+<h2 id="appB">付録 B エラーコード一覧</h2>
+<p>応答形は <code>{ "error": { "code", "message", "details" } }</code>。フロントの <code>core/api.js ApiError</code> が <code>code</code> と <code>status</code> を保持し、409 <code>STALE_VERSION / STATE_CHANGED</code> は共通トースト、422 は項目へ紐付けます。</p>
+<table class="small">
+<thead><tr><th style="width:24%">code</th><th style="width:8%" class="num">HTTP</th><th>意味・発生箇所</th></tr></thead>
+<tbody>
+<tr><td>VALIDATION</td><td class="num">400 / 413 / 415 / 422</td><td>入力・構造の不備。400 = JSON 構文・ヘッダ欠落・オブジェクト以外のボディ、413 = ボディ 1 MiB 超・JSON 列 64 KB 超、415 = Content-Type 違反、422 = 業務検証（<code>details[{path|field, message}]</code>）</td></tr>
+<tr><td>BAD_HOST</td><td class="num">400</td><td>Host ヘッダが <code>allowedHosts</code> に無い</td></tr>
+<tr><td>UNAUTHORIZED</td><td class="num">401</td><td>未ログイン・セッション期限切れ・ログイン失敗（メッセージは固定）</td></tr>
+<tr><td>FORBIDDEN</td><td class="num">403</td><td>ロール不足、他人の申請、候補外の承認操作、cross-site リクエスト</td></tr>
+<tr><td>SELF_APPROVAL_FORBIDDEN</td><td class="num">403</td><td>申請者本人を被代理者に指定 / ADMIN 自身の申請への代理承認</td></tr>
+<tr><td>NOT_FOUND</td><td class="num">404</td><td>対象が無い・id / code の形式不正・未知の API パス</td></tr>
+<tr><td>LOCKED</td><td class="num">429</td><td>ログインガードのロック中（<code>details.retry_after_sec</code>、<code>Retry-After</code>）</td></tr>
+<tr><td>WRONG_PASSWORD</td><td class="num">422</td><td>パスワード変更時の現在パスワード不一致（ロックカウンタ共用）</td></tr>
+<tr><td>LAST_ADMIN</td><td class="num">409</td><td>最後の有効 ADMIN の無効化・ADMIN 剥奪・自分自身の無効化</td></tr>
+<tr><td>IN_USE</td><td class="num">409</td><td>マスタの削除・無効化に FK / JSON 参照がある。支払方法の <code>settlement_type</code> 変更。システムロールの削除。<code>details[]</code> に <code>{table, column, label, count}</code> / <code>{table, id, code, name, path}</code></td></tr>
+<tr><td>NO_ROUTE</td><td class="num">422</td><td>適用できる承認ルートがない（既定ルートも無い）</td></tr>
+<tr><td>NO_APPROVER</td><td class="num">422</td><td>候補者 0 人で <code>on_empty=ERROR</code>（<code>details[0].step_name</code>）</td></tr>
+<tr><td>NO_DEPARTMENT</td><td class="num">422</td><td>申請者の所属部門が未設定</td></tr>
+<tr><td>TAX_CODE_OUT_OF_PERIOD</td><td class="num">422</td><td>明細日付が税区分の有効期間外（<code>services/reports.js normalizeLines()</code>。明細エラーがすべて期間外のときのコード。他の明細エラーと混在する場合は <code>VALIDATION</code> になり、該当 <code>details[].code</code> に付く）</td></tr>
+<tr><td>STALE_VERSION</td><td class="num">409</td><td>楽観ロックの版不一致（<code>details.current_version</code>）</td></tr>
+<tr><td>STATE_CHANGED</td><td class="num">409</td><td>状態が想定と異なる（既に処理済み、承認中の取消、DRAFT 以外の編集、EXPORTED の確定取消、委任元処理済み 等。<code>details: {status, last_action, last_actor_name, last_at}</code>）</td></tr>
+<tr><td>NO_TARGET_LINES</td><td class="num">422</td><td>仕訳生成の対象明細が 0 件（filter を確認）</td></tr>
+<tr><td>JOURNAL_UNBALANCED</td><td class="num">422</td><td>借方合計 ≠ 貸方合計（<code>details: difference / total_debit / total_credit / uncovered_lines / breakdown / hints / lines</code>）</td></tr>
+<tr><td>JOURNAL_DRAFT_EXISTS</td><td class="num">409</td><td>同じ申請 × event に DRAFT 仕訳がある（<code>details.entry_id</code>）</td></tr>
+<tr><td>PAYMENT_EXISTS</td><td class="num">409</td><td>有効な支払仕訳が残る承認仕訳の確定取消 / 反対仕訳</td></tr>
+<tr><td>TAX_ACCOUNT_MISSING</td><td class="num">422</td><td><code>account_source=TAX</code> の行で税区分の <code>tax_account_code</code> が NULL（<code>details: {rule_seq, tax_code, line_seqs}</code>）</td></tr>
+<tr><td>INTERNAL</td><td class="num">500</td><td>想定外の例外（<code>console.error</code> に出力）</td></tr>
+</tbody>
+</table>
+
+<!-- ================================================================ -->
+<h2 id="appC">付録 C 設定項目一覧</h2>
+<h3>C.1 config.json / 環境変数（<code>server.js loadConfig()</code>）</h3>
+<table class="small">
+<thead><tr><th style="width:16%">キー</th><th style="width:16%">環境変数</th><th style="width:22%">既定値</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td><code>host</code></td><td><code>EWF_HOST</code></td><td><code>127.0.0.1</code></td><td>待受アドレス。他 PC から使う場合のみ <code>0.0.0.0</code></td></tr>
+<tr><td><code>port</code></td><td><code>EWF_PORT</code></td><td><code>8787</code></td><td>待受ポート（0〜65535 の整数。テストは 0 で自動割当）。使用中なら <code>EADDRINUSE</code> メッセージで終了</td></tr>
+<tr><td><code>dataDir</code></td><td><code>EWF_DATA_DIR</code></td><td><code>data</code>（<code>server.js</code> の所在基準）</td><td>DB とバックアップの保存先。自動作成</td></tr>
+<tr><td><code>sessionHours</code></td><td>—</td><td><code>12</code></td><td>セッション有効時間（絶対。Cookie の Max-Age と DB の expires_at）</td></tr>
+<tr><td><code>cookieSecure</code></td><td>—</td><td><code>false</code></td><td>true で Cookie に <code>Secure</code>（HTTPS リバースプロキシ配下用）</td></tr>
+<tr><td><code>allowedHosts</code></td><td>—</td><td><code>["localhost","127.0.0.1","[::1]"]</code></td><td>Host 検証の許可リスト（空配列は既定値に戻る）</td></tr>
+<tr><td><code>openBrowser</code></td><td><code>EWF_OPEN_BROWSER</code></td><td><code>true</code></td><td>listen 後にブラウザを自動起動</td></tr>
+<tr><td><code>demoMode</code></td><td><code>EWF_DEMO</code></td><td><code>true</code></td><td>新規 DB にデモマスタ・デモアカウント・サンプル申請を投入。false は admin のみ作成（初期パスワードを標準出力に 1 回表示）</td></tr>
+<tr><td><code>log</code>（内部）</td><td>—</td><td><code>true</code></td><td>1 行アクセスログ（時刻・メソッド・パス・ステータス・ms）。テストでは false</td></tr>
+<tr><td><code>seedSamples</code>（内部）</td><td>—</td><td><code>true</code></td><td>新規 DB のとき <code>seed-samples.js</code> を実行するか（<code>demoMode</code> とあわせて判定）</td></tr>
+</tbody>
+</table>
+
+<h3>C.2 アプリ設定（<code>app_settings</code>。<code>#/admin/settings</code> / <code>GET・PUT /api/admin/settings</code>）</h3>
+<table class="small">
+<thead><tr><th style="width:24%">キー</th><th style="width:22%">値 / 既定（デモ）</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td><code>company_name</code></td><td>1〜100 文字 / サンプル株式会社</td><td>ヘッダとログイン画面に表示</td></tr>
+<tr><td><code>tax_rounding</code></td><td><code>FLOOR</code> | <code>ROUND</code> / FLOOR</td><td>税額自動計算の丸め。変更は以後保存される明細にのみ適用（既存明細は再計算しない）。監査 SETTINGS_UPDATE に before / after</td></tr>
+<tr><td><code>fiscal_year_start_month</code></td><td>1〜12 / 4</td><td>申請番号・仕訳番号の年度判定（開始月より前は前年）</td></tr>
+<tr><td><code>small_amount_special</code></td><td>0 | 1 / 0</td><td>1 のとき 10,000 円未満の明細は適格請求書なしでも控除 100% の税区分を既定のままにする（少額特例）</td></tr>
+<tr><td><code>show_demo_hint</code></td><td>0 | 1 / 1</td><td>ログイン画面のデモアカウントヒント表示（<code>demoMode=true</code> のときのみ有効）</td></tr>
+</tbody>
+</table>
+
+<p class="muted" style="margin-top:32px;border-top:1px solid #bbb;padding-top:8px">経費精算ワークフロー 設計書 v1.0（2026-09-05）。対象 SPEC v1.3。本書の記述はすべて <code>server.js</code>、<code>src/**</code>、<code>public/js/**</code>、<code>tests/**</code> の実装と <code>docs/</code> 配下の文書から起こしています。PDF 化は <code>node --disable-warning=ExperimentalWarning tools/export-pdf.mjs docs/設計書.html</code>。</p>
+
+</main>
+</body>
+</html>

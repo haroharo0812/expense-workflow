@@ -1,0 +1,31 @@
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.slnx    text
+*.sln     text eol=crlf
+*.cmd     text eol=crlf
+*.bat     text eol=crlf
+*.ps1     text eol=crlf
+*.psm1    text eol=crlf
+*.sql     text
+*.json    text
+*.js      text
+*.mjs     text
+*.ts      text
+*.html    text
+*.css     text
+*.md      text
+*.sh      text eol=lf
+
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.zip  binary
+*.docx binary
+*.xlsx binary
+*.pptx binary
+*.db   binary

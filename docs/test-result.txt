@@ -1,0 +1,367 @@
+READY http://localhost:54233
+▶ admin API
+  ▶ 権限
+    ✔ 未ログインは 401、非 ADMIN は 403（監査 ACCESS_DENIED） (281.1986ms)
+    ✔ JSON ボディがオブジェクトでない（文字列 / 数値 / 配列）と 400 VALIDATION で、500 にならない（SEC-05） (118.8405ms)
+  ✔ 権限 (402.016ms)
+  ▶ findJsonRefs（JSON 列のマスタ参照）
+    ✔ シードのルート・テンプレートの参照を検出する (6.491ms)
+    ✔ テンプレートの filter 配列・FIXED 税区分・部門、ルートの USER / 申請者条件も検出し、無効化済みは除外する (16.3128ms)
+  ✔ findJsonRefs（JSON 列のマスタ参照） (23.2341ms)
+  ▶ users
+    ✔ 一覧（非有効を含む・検索・ロール絞り込み） (95.1018ms)
+    ✔ 作成: パスワード省略で 12 文字生成・must_change_password=1・生成パスワードでログインできる (204.7723ms)
+    ✔ 作成の検証: login_id 重複（大文字小文字無視）・弱いパスワード・存在しないロール (76.3025ms)
+    ✔ 更新: password 系は 422、委任設定の検証 (106.0476ms)
+    ✔ ロール変更で当該ユーザーのセッションを全削除する (140.9559ms)
+    ✔ 無効化: affected_tasks の集計・セッション削除・監査 MASTER_DISABLE。DELETE も無効化のみ (173.3687ms)
+    ✔ LAST_ADMIN: 自分自身の無効化・最後の ADMIN の無効化と ADMIN 剥奪は 409 (194.4824ms)
+    ✔ IN_USE: 有効ルートの USER ステップが参照するユーザーは無効化できない (70.1395ms)
+  ✔ users (1064.0645ms)
+  ▶ departments
+    ✔ 一覧・作成（上位部門・部門長付き） (45.5011ms)
+    ✔ 検証: コード重複・自己参照・循環・深さ・部門長の有効性 (651.464ms)
+    ✔ 無効化: 有効ルートが参照する部門は 409 IN_USE、参照のない部門は無効化でき警告を返す (31.6339ms)
+    ✔ 削除: 参照あり（所属ユーザー・配下部門）は 409 IN_USE、参照なしは物理削除 (34.6642ms)
+  ✔ departments (763.9822ms)
+  ▶ accounts
+    ✔ CRUD・コード不変・kind 絞り込み・IN_USE (163.7099ms)
+  ✔ accounts (164.0508ms)
+  ▶ tax-codes
+    ✔ 作成・検証（rate / deductible_rate / 期間）・警告・IN_USE (147.9826ms)
+  ✔ tax-codes (148.3701ms)
+  ▶ categories / payment-methods
+    ✔ 経費区分: 作成・検証・IN_USE（ルート条件）・削除 (133.3128ms)
+    ✔ 支払方法: 作成・検証・削除 (57.8118ms)
+    ✔ 支払方法: 提出済み申請明細が参照する精算種別の変更は 409 IN_USE、DRAFT のみ参照なら変更可（ACC-1） (59.5189ms)
+  ✔ categories / payment-methods (251.116ms)
+  ▶ roles
+    ✔ ACCOUNTING の削除は 409（システムロール）、追加ロールの参照チェックと削除 (185.7644ms)
+  ✔ roles (187.203ms)
+  ▶ approval-routes
+    ✔ 一覧は JSON 列をパース済みで返す (17.286ms)
+    ✔ 保存の検証 422（path 付き） (79.2798ms)
+    ✔ 省略形で保存すると既定値を補完して保存し、priority 重複は warnings (6.3834ms)
+    ✔ is_default=1 にすると既存の既定ルートを自動解除する (42.6127ms)
+    ✔ JSON が 64 KB を超えると 413 (11.4884ms)
+    ✔ 無効化（MASTER_DISABLE）と削除（申請が参照していれば 409） (55.8718ms)
+    ✔ 定義が古くて検証に落ちるルートでも、JSON に触れない無効化は通る（定義は据え置き） (99.046ms)
+  ✔ approval-routes (312.8702ms)
+  ▶ journal-templates
+    ✔ 検証 422（INCLUSIVE で NET）と PAYMENT の TODAY 固定 (50.8693ms)
+    ✔ 作成（既定値補完）と is_default の event ごとの切替 (117.4841ms)
+    ✔ 削除: 仕訳伝票が参照していれば 409、なければ物理削除 (31.3804ms)
+    ✔ 定義が古くて検証に落ちるテンプレートでも、lines_json に触れない無効化は通る (37.7911ms)
+  ✔ journal-templates (238.4048ms)
+  ▶ reset-password
+    ✔ 生成 → must_change_password=1・旧パスワード無効・監査 PASSWORD_RESET（パスワードは記録しない） (423.6824ms)
+    ✔ 指定パスワード: ポリシー違反は 422、適合なら設定される (205.5053ms)
+  ✔ reset-password (629.5547ms)
+  ▶ settings
+    ✔ 取得・更新（before/after 監査）・未知キーと範囲外は 422 (102.9873ms)
+  ✔ settings (104.0236ms)
+  ▶ audit-logs
+    ✔ 絞り込み（action / target_type / user_id / 期間 / q）とページング (126.7964ms)
+  ✔ audit-logs (127.1153ms)
+  ▶ backup
+    ✔ VACUUM INTO で data/backup-YYYYMMDD-HHmmss.db を生成し、開ける DB になっている (63.9181ms)
+  ✔ backup (64.2869ms)
+✔ admin API (5567.5402ms)
+▶ matchCondition（6.1）
+  ✔ 金額は半開区間 [min, max) (5.8783ms)
+  ✔ 省略・null・空配列は条件なし。複数キーは AND (1.9376ms)
+  ✔ department_ids は申請部門またはその祖先に一致 (0.3952ms)
+  ✔ category / payment_method は 1 件でも含めば一致。ロール・申請者 (0.4296ms)
+✔ matchCondition（6.1） (10.8469ms)
+▶ selectRoute（6.2）
+  ✔ priority 昇順で最初に一致。一致なしは default (1.2793ms)
+  ✔ 同 priority は id 昇順。無効ルートは走査しない。default も無ければ null (0.4251ms)
+  ✔ DB 行形式（condition_json / steps_json 文字列）も受ける (0.5415ms)
+  ✔ target（未保存定義）: shadowed_by はより先に走査される一致ルート (2.0837ms)
+✔ selectRoute（6.2） (4.8488ms)
+▶ resolveManager / departmentAncestors（6.1）
+  ✔ 部門長が有効かつ除外対象でなければ返す。そうでなければ親へ (1.0925ms)
+  ✔ 無効な部門長・部門長未設定は飛ばして親へ (0.5174ms)
+  ✔ 循環・深さ上限 20 で打ち切る (0.5782ms)
+  ✔ departmentAncestors は近い順 (0.2932ms)
+✔ resolveManager / departmentAncestors（6.1） (2.8895ms)
+▶ buildTasks（6.3）
+  ✔ 標準: 部門長 → 経理（ロール保持者全員） (4.8805ms)
+  ✔ ① min_amount 未満は候補解決せず AMOUNT_BELOW (0.8773ms)
+  ✔ ⑤ ESCALATE: 部門長本人の申請は上位部門長へ。最上位で見つからなければ on_empty (1.3819ms)
+  ✔ ⑤ ESCALATE の DEPT_MANAGER_OF は指定部門の親から辿る（SKIP なら SELF スキップ） (0.5005ms)
+  ✔ ⑤ SKIP: 本人を除外し、空なら SELF。ALLOW は本人を残す。USER/ROLE の ESCALATE は SKIP と同じ (0.486ms)
+  ✔ ④ on_empty: 候補 0 人は SKIP なら NO_CANDIDATE、ERROR なら NO_APPROVER（提出全体が失敗） (0.4439ms)
+  ✔ ② 無効ユーザーは候補にならない（USER / ROLE / 部門長） (0.3006ms)
+  ✔ ③ 委任: 期間内なら代理人を is_delegate=1 で追加し本人は残す。期間外・無効・本人と同一は追加しない (0.9417ms)
+  ✔ ③⑤ 申請者に由来する委任先は本人と共に除外。他人の委任先としてだけ含まれる申請者はその行だけ除外 (0.4355ms)
+  ✔ ⑥ skip_if_same_approver: 本来の候補者全員が前ステップで承認済みなら SAME_APPROVER (0.4491ms)
+  ✔ 全ステップ SKIPPED なら allSkipped (0.2715ms)
+  ✔ R_HIGH: 部門長 → 役員 ALL → 経理（10.4 ⑤ の期待） (0.2568ms)
+  ✔ ルートは steps_json 文字列の DB 行でもよい (0.3276ms)
+✔ buildTasks（6.3） (12.4048ms)
+▶ isAllModeComplete（6.4）
+  ✔ 有効かつ委任先でない全員の行動で完了。無効化済み未行動者は妨げない (0.4708ms)
+✔ isAllModeComplete（6.4） (0.6101ms)
+▶ withinPeriod
+  ✔ 両端を含む。null は無制限 (0.1745ms)
+✔ withinPeriod (0.3023ms)
+▶ validateRoute（6.1 の検証表）
+  ✔ 正常: ok=true、既定値を補完した normalized を返す (2.006ms)
+  ✔ JSON 文字列の condition_json / steps_json も受け、構文エラーは path 付きで返す (0.8803ms)
+  ✔ steps: 1 件以上・seq 連番・name 非空・列挙・参照先の存在 (4.4025ms)
+  ✔ condition: min ≤ max、ID 群のマスタ存在。ヘッダ: code / name / priority (1.1622ms)
+  ✔ 警告: priority 重複、部門長未設定の DEPT_MANAGER_OF、未知キー。masters 省略時は存在確認しない (8.6188ms)
+  ✔ 64 KB 超は code:TOO_LARGE (7.5053ms)
+✔ validateRoute（6.1 の検証表） (25.0004ms)
+READY http://localhost:54236
+▶ auth API（デモモード）
+  ✔ GET /api/auth/config は公開でデモアカウントを返す (82.0563ms)
+  ✔ ログイン: login_id が 50 文字を超えると 422 で、ガード Map にキーを残さない。窓外のエントリはログイン時に掃除される (199.8579ms)
+  ✔ ログイン成功: ユーザー情報と Cookie 属性 (99.5012ms)
+  ✔ ログインIDは大文字小文字を区別しない (80.0932ms)
+  ✔ ログイン失敗: パスワード違い・存在しないユーザーは同じ 401 (218.6957ms)
+  ✔ ログイン: 必須項目欠落は 422 VALIDATION (15.3398ms)
+  ✔ 5 回失敗でロック: 6 回目は正しいパスワードでも 429 LOCKED + Retry-After (646.9013ms)
+  ✔ GET /api/auth/me: ロール・部門長・委任情報 (118.4358ms)
+  ✔ 未ログインの /me と /masters は 401 (13.1847ms)
+  ✔ logout 後は Cookie が破棄され 401 (100.5029ms)
+  ✔ ログイン成功時は受信 Cookie のセッションを破棄して新規発行する（固定化対策） (352.5589ms)
+  ✔ 無効化されたユーザーはログインできず、既存セッションも無効になる (235.2953ms)
+  ✔ X-Requested-With 欠落は 400 (3.1096ms)
+  ✔ Sec-Fetch-Site: cross-site / same-site は 403、same-origin / none は許可 (28.5029ms)
+  ✔ Host 不正は 400 BAD_HOST（API は JSON、静的は text） (26.7148ms)
+  ✔ 未知の API は 404 NOT_FOUND（JSON） (3.0831ms)
+  ✔ ボディ検査: Content-Type 違反 415 / JSON 構文エラー 400 / 1 MiB 超 413 (50.7023ms)
+  ✔ GET /api/masters: 有効マスタ一括の形 (115.4209ms)
+  ✔ シード: ルート 4 本とテンプレート 4 本は既定値がすべて明示されている (1.642ms)
+  ✔ パスワード変更: 誤り 422 WRONG_PASSWORD / ポリシー違反 422 / 成功で他セッション失効 (961.9499ms)
+  ✔ passwordPolicy（単体） (0.6334ms)
+  ✔ 役割制限ルート: 権限なしは 403 + 監査 ACCESS_DENIED、権限ありは 200 (382.9259ms)
+  ✔ ハンドラ戻り値: HttpResponse / {status,json} / Buffer body / undefined→204 (90.4887ms)
+==========================================================
+初期管理者を作成しました。ログインID: admin  初期パスワード: QQMVDSgQ7Zrq
+初回ログイン後にパスワードを変更してください（この表示は 1 回限りです）
+==========================================================
+READY http://localhost:54248
+  ✔ 静的配信: 存在ファイル 200 / 未知拡張子・ドットファイル・publicDir 外は 404 / セキュリティヘッダ (18.3189ms)
+✔ auth API（デモモード） (4954.2521ms)
+▶ auth API（demoMode=false）
+  ✔ admin のみ作成され、初期パスワードでログインでき must_change_password=1 (305.9206ms)
+✔ auth API（demoMode=false） (447.1789ms)
+▶ db: マイグレーション v2（委任先スナップショット列）
+  ✔ v1 の DB を移行すると delegate_user_id 列が追加され、委任先行のある未行動の委任元行だけ補完される (12.2528ms)
+✔ db: マイグレーション v2（委任先スナップショット列） (13.9779ms)
+READY http://localhost:54239
+▶ e2e: 10.4 デモウォークスルー
+  ✔ ① yamada: 要対応「差戻し 1」→ #3 の差戻し理由を確認 → 日付修正 → 再提出（round=2、1 段目 sato） (333.638ms)
+  ✔ ② sato: 承認待ち 3 件 → #3（再提出バッジ）を承認 → 承認待ち 2 件、#3 は経理確認へ。二重承認は 409 (161.016ms)
+  ✔ ③ takahashi: #3 を承認 → 仕訳待ち → J_STD プレビュー（会議費 T08 / T10 の 2 行）→ 作成 → 摘要修正 → 確定 → 仕訳済 (303.1528ms)
+  ✔ ④ 支払待ちから #3 を J_PAY で仕訳 → 確定 → 支払済 → 当月 CSV に承認・支払の 2 伝票（BOM・20 列・エスケープ） (113.293ms)
+READY http://localhost:54244
+  ✔ ⑤ admin: R_HIGH テスト実行（ito・150,000）→ 候補者 tanaka → shacho・senmu（ALL）→ takahashi・suzuki、監査ログに ①〜④ の記録 (182.8749ms)
+✔ e2e: 10.4 デモウォークスルー (2265.5884ms)
+▶ e2e: 11.7 の追加項目（403 / 代理承認 / 確定取消 / 反対仕訳）
+  ✔ 権限 403: 一般ユーザーの経理 API / 他人の申請詳細 / scope=all、監査 ACCESS_DENIED (296.5024ms)
+  ✔ 代理承認: ADMIN が #12（shacho 待ち）を shacho の代理で承認 → on_behalf=1、acted_by=admin。申請者本人への代理は 403 (333.5853ms)
+  ✔ 確定取消: #6 を J_STD で確定（仕訳済）→ 取消理由付きで確定取消 → 申請は承認済に戻る（番号は保持） (228.7875ms)
+  ✔ 反対仕訳: #5 の確定済（未出力）は 409 → CSV 出力後に反対仕訳 → 元は REVERSED、申請は仕訳済 → 承認済に巻き戻る (134.2311ms)
+  ✔ PAYMENT_EXISTS: 支払仕訳が残る申請の承認仕訳は取消できない (138.1791ms)
+✔ e2e: 11.7 の追加項目（403 / 代理承認 / 確定取消 / 反対仕訳） (2299.4281ms)
+READY http://localhost:54252
+▶ store.toOptions: includeValue / includeLabel
+  ✔ list に無い includeValue は「includeLabel（無効）」として末尾に補われ、list にある値は重複しない (2.456ms)
+✔ store.toOptions: includeValue / includeLabel (1121.2597ms)
+▶ 申請作成/編集: 明細グリッドの 2 段構成（FE-03）
+  ✔ 上段は # / 日付 / 経費区分 / 支払方法 / 税区分 / 金額 / 税額 / 操作の 8 列、下段に負担部門・適格請求書・支払先・摘要・インボイス登録番号・行複製 (7.1802ms)
+  ✔ 行追加・行複製・削除で上段/下段が対で増減し、行番号と合計が更新される (149.9996ms)
+  ✔ クライアント検証（下段のインボイス番号）とサーバ 422（上段の税額）が該当項目へ紐付く (80.7118ms)
+✔ 申請作成/編集: 明細グリッドの 2 段構成（FE-03） (413.2167ms)
+▶ 申請編集: 無効化されたマスタを持つ明細（FE-01 / FE-07）
+  ✔ FE-01: 無効化された負担部門は「名称（無効）」で選択状態を保持し、保存はサーバ 422 で止まる（所属部門へ差し替わらない） (116.479ms)
+  ✔ FE-07: 無効化された経費区分は「名称（無効）」で表示され初期エラー付き。税額は維持され、変更すれば保存できる (88.5377ms)
+✔ 申請編集: 無効化されたマスタを持つ明細（FE-01 / FE-07） (588.8945ms)
+▶ 申請作成: 保存の多重送信ガード（FE-02）
+  ✔ 「保存」直後の「提出」は同じ保存に合流し、下書きは 1 件だけ作成される（両ボタンは保存中に無効化） (339.2121ms)
+  ✔ 「提出」直後の「保存」/ 件名欄 Enter は無視され、提出フロー（下書き 1 件 + 承認ルート確認）だけが進む (629.5061ms)
+  ✔ 件名欄の Enter 連打（submit 2 回）でも下書きは 1 件 (347.3147ms)
+✔ 申請作成: 保存の多重送信ガード（FE-02） (1425.5425ms)
+▶ 経理: 仕訳待ち / 支払待ちの日付列（FE-05）
+  ✔ 承認日（仕訳待ち）・仕訳日（支払待ち）は YYYY/MM/DD で時刻を含まない (22.7929ms)
+✔ 経理: 仕訳待ち / 支払待ちの日付列（FE-05） (108.6875ms)
+▶ 仕訳詳細: 税区分変更時の税計算区分（ACC-4）
+  ✔ 税区分あり・対象外の行（仮払消費税）の税区分を変えても対象外のまま。税区分なし → ありの行だけ別記になる (41.9815ms)
+✔ 仕訳詳細: 税区分変更時の税計算区分（ACC-4） (136.5087ms)
+▶ ルータ: 遷移時のモーダルと古いディスパッチの副作用（FE-06 / FE-04）
+  ✔ closeAllModals(): confirm は false で解決し、モーダルと body.modal-open が消える (13.242ms)
+  ✔ 仕訳作成モーダルを開いたまま別画面へ遷移するとモーダルが閉じる (54.4645ms)
+  ✔ ctx.isCurrent が渡され、古いディスパッチからの setTitle は無視される (215.011ms)
+  ✔ 編集画面の取得完了前に別画面へ移っても、強制遷移とトーストが出ない (466.8655ms)
+✔ ルータ: 遷移時のモーダルと古いディスパッチの副作用（FE-06 / FE-04） (839.6126ms)
+▶ journal engine: SPEC 7.2 の例（J_STD）
+  ✔ 生成成功・4 行・貸借 15,000 (2.6742ms)
+  ✔ 借方 6110 9,091 / 6140 4,546 は NET の合算（15,000×100÷110=13,636 の再計算ではない） (0.3875ms)
+  ✔ 借方 1310 仮払消費税 1,363 は TAX の合算（対象外・税区分 T10） (0.257ms)
+  ✔ 貸方 2110 未払金 15,000・相手先は申請者・税区分なし (0.2169ms)
+  ✔ 計上日は APPROVED_AT（decided_at の日付）・伝票摘要はプレースホルダ展開 (0.2096ms)
+  ✔ APPROVED_AT のテンプレートでは entryDate 指定を無視する (1.1351ms)
+✔ journal engine: SPEC 7.2 の例（J_STD） (9.1124ms)
+▶ journal engine: 税区分混在の分割（実効グループキーに tax_code）
+  ✔ 同じ会議費でも T08 / T10 で費用行が 2 行に分かれる (1.244ms)
+  ✔ 仮払消費税も TAX_CODE 集約で 2 行、貸方は支払方法 1 行 8,640 (0.6031ms)
+✔ journal engine: 税区分混在の分割（実効グループキーに tax_code） (2.3903ms)
+▶ journal engine: J_LINE 明細別 + 支払方法混在の自動分割
+  ✔ 費用行は明細ごと（相手先 = 支払先、部門 = 負担部門） (0.484ms)
+  ✔ 仮払消費税も明細ごと 2 行 (0.4881ms)
+  ✔ 貸方 group_by=REPORT でも支払方法（科目）が違えば 2110 / 2130 に自動分割 (0.4915ms)
+  ✔ 実効グループキー (0.3741ms)
+✔ journal engine: J_LINE 明細別 + 支払方法混在の自動分割 (2.2179ms)
+▶ journal engine: J_PAY（filter settlement_types=REIMBURSE）
+  ✔ ADV（NONE）明細は除外され、立替分だけ 2110 / 1120 で消込む。計上日は TODAY (0.7161ms)
+  ✔ PAYMENT は entryDate を採用する（TODAY 固定） (0.4069ms)
+  ✔ ADV のみなら NO_TARGET_LINES (0.56ms)
+  ✔ 明細 0 件でも NO_TARGET_LINES (0.2325ms)
+  ✔ lineMatchesFilter (0.2206ms)
+✔ journal engine: J_PAY（filter settlement_types=REIMBURSE） (2.4783ms)
+▶ journal engine: 貸借不一致とヒント
+  ✔ NET だけで TAX 行が無い → JOURNAL_UNBALANCED、差額 −1,363、内訳と行を返す (1.0275ms)
+  ✔ 貸方の filter が全明細を除外 → CR 側で採用 0 件の明細 seq を列挙 (0.5663ms)
+  ✔ 借方の filter で明細 2 だけ落ちる → DR 側の未採用 seq と科目別内訳 (0.4364ms)
+✔ journal engine: 貸借不一致とヒント (2.2607ms)
+▶ journal engine: 税科目・0 円行・tax_calc_kind
+  ✔ 仮払消費税科目の無い税区分に税額があれば TAX_ACCOUNT_MISSING (0.4816ms)
+  ✔ 非課税（税額 0）は TAX 行を出力せずエラーにもならない (0.4502ms)
+  ✔ J_INC（税込経理）: 費用行は INCLUDED で tax_amount = Σ税額、貸方は NA (0.2976ms)
+  ✔ FIXED 部門 / FIXED 税区分 / group_by=DEPARTMENT のスナップショット (0.628ms)
+✔ journal engine: 税科目・0 円行・tax_calc_kind (2.1325ms)
+▶ journal engine: プレースホルダ解決
+  ✔ 集約行: 一意ならその値、複数なら先頭 + 他N件、日付範囲、件数、金額、未知名はそのまま (0.4383ms)
+  ✔ 同日なら日付範囲は 1 つ・空なら空文字 (0.1766ms)
+  ✔ expandTemplate は Object.hasOwn のキーだけ置換する (0.1477ms)
+  ✔ 計上日の解決 (2.5464ms)
+✔ journal engine: プレースホルダ解決 (3.7705ms)
+▶ journal engine: 入力不備
+  ✔ lines_json が配列でない → VALIDATION (0.4961ms)
+  ✔ 列挙値が不正 → VALIDATION (0.3422ms)
+  ✔ lines_json は JSON 文字列でも受け付ける（DB の保存形） (0.5984ms)
+✔ journal engine: 入力不備 (1.7164ms)
+▶ validateTemplate: 7.1 の検証表
+  ✔ 標準 4 テンプレートは ok・警告なし (3.2314ms)
+  ✔ DR / CR 各 1 行以上、seq 連番、列挙値 (1.299ms)
+  ✔ FIXED は account_code 必須かつ有効。department_source / tax_code_source の FIXED も同様 (0.9873ms)
+  ✔ PAYEE は group_by=LINE のみ、DEPARTMENT 集約は department_source=LINE (1.6617ms)
+  ✔ INCLUSIVE で NET / TAX / account_source=TAX は 422、EXCLUSIVE で NET/TAX 不使用は警告 (0.462ms)
+  ✔ 警告: account_source=TAX と amount_source≠TAX、PAYMENT で NET/TAX、構造的貸借不一致 (0.9763ms)
+  ✔ PAYMENT の entry_date_source は TODAY 固定、プレースホルダ未知名は 422、filter の存在確認 (0.7577ms)
+  ✔ JSON 64 KB 超は code=PAYLOAD_TOO_LARGE のエラー (0.8736ms)
+  ✔ masters が無くても構文検証はできる（存在確認は省略） (0.3371ms)
+✔ validateTemplate: 7.1 の検証表 (11.1991ms)
+READY http://localhost:54254
+▶ journals API
+  ✔ 権限: ACCOUNTING 以外は 403（監査 ACCESS_DENIED）、未ログインは 401 (293.6366ms)
+  ✔ pending-reports: 仕訳待ちに A・B（requires_payment / reimburse_amount / draft_entry_id） (19.5563ms)
+  ✔ preview（J_STD）: 4 行・貸借 15,000・計上日 = 承認日 (7.9908ms)
+  ✔ preview: 未保存テンプレート（貸借不一致）→ 422 JOURNAL_UNBALANCED に行とヒント、定義不正 → 422 VALIDATION (64.0621ms)
+  ✔ generate（J_STD）→ 201 DRAFT。再実行は 409 JOURNAL_DRAFT_EXISTS。PAYMENT テンプレートは 422 (81.6596ms)
+  ✔ update（DRAFT 全置換）: 摘要変更・version、STALE_VERSION、科目不正 422 (53.4156ms)
+  ✔ confirm: STALE_VERSION → 409、不一致 DRAFT は 422 JOURNAL_UNBALANCED、成功で採番・JOURNALIZED・履歴 JOURNALIZE (127.5567ms)
+  ✔ 支払待ち → J_PAY generate / confirm → PAID・履歴 PAY (46.4397ms)
+  ✔ cancel: APPROVAL 仕訳は支払仕訳が残っていると 409 PAYMENT_EXISTS。reason 必須。PAYMENT → JOURNALIZED、APPROVAL → APPROVED (50.4803ms)
+  ✔ 再生成 → 確定（採番は続き番号）→ JOURNALIZED に戻る (56.8596ms)
+  ✔ ADV のみ（支払要否なし）: 承認仕訳の確定と同時に PAID・履歴 AUTO_PAID (113.0176ms)
+  ✔ exports: DRAFT 指定は 422、既定は CONFIRMED のみ・20 列・BOM・CRLF・引用符・mark_exported・監査 (85.4596ms)
+  ✔ reverse: CONFIRMED は 409、EXPORTED は反対仕訳を CONFIRMED で作成・元は REVERSED・申請は巻き戻し (141.2074ms)
+  ✔ DELETE（DRAFT の破棄）→ 204 → 404。version 指定時は一致必須 (42.8982ms)
+  ✔ 一覧: フィルタとページング、詳細の形 (85.912ms)
+  ✔ PUT の tax_calc_kind 省略時、仮払消費税科目の行は NA（ACC-3）。仕訳行は 1000 行まで（PUT・生成の双方。SEC-03） (261.8597ms)
+✔ journals API (2605.4035ms)
+READY http://localhost:54257
+▶ reports / approvals / dashboard API
+  ✔ 作成: 検証エラーは 422 で lines[i].field 形式の details (270.8473ms)
+  ✔ 作成成功: 税額の自動計算（FLOOR）・合計・派生値・負担部門既定・can (94.9863ms)
+  ✔ プレビュー → 提出 → sato 承認 → takahashi 承認 → APPROVED（標準ルート） (686.2912ms)
+  ✔ 差戻し（コメント必須）→ 編集 → 再提出 round=2 (199.6185ms)
+  ✔ 取下げ → 取消。承認中の取消は 409 (102.6195ms)
+  ✔ 高額 R_HIGH: 役員承認 ALL の 1/2 → 2/2 → 経理 → APPROVED（法人カードは支払不要） (386.973ms)
+  ✔ ALL: 無効化された未行動者は完了を妨げない (44.4859ms)
+  ✔ suzuki の自己申請: 経理確認から本人を SELF 除外 → takahashi 承認後は skip_if_same_approver で自動承認 (39.4672ms)
+  ✔ 部門長本人の申請は ESCALATE で上位部門長へ。全ステップスキップなら AUTO_APPROVE (76.9967ms)
+  ✔ 提出時のエラー: NO_DEPARTMENT / 明細なし / 無効化マスタ / NO_ROUTE / NO_APPROVER (163.2914ms)
+  ✔ ADMIN 代理承認: on_behalf_of_user_id + comment 必須、申請者本人・自分の申請は 403、履歴 on_behalf=1 (286.1951ms)
+  ✔ 委任: 期間内の代理人が候補に加わり、代理人の承認は委任元の行にも記録される (61.2362ms)
+  ✔ 委任スナップショット: 期限切れ・提出後設定の委任では ALL を 1 人で完了できない。期間内で委任先が本来候補を兼ねると委任元行が埋まり on_behalf=1（SEC-01 / APR-01） (471.4678ms)
+  ✔ 委任先（別人）: 提出後の委任解除・変更でも提出時の委任先の承認で委任元行が埋まる。複数委任元は 1 回で埋まり履歴 detail に全員。委任元本人が処理済みなら委任先の席は消える（APR-02 / APR-04 / APR-05） (200.3745ms)
+  ✔ ADMIN が候補者を兼ねる ALL: 本人承認後も on_behalf_of_user_id 指定で残りの候補者（無効化済み）を代理承認できる（APR-03） (185.8883ms)
+  ✔ submit / withdraw / cancel の comment は 1000 文字以内の文字列（超過・非文字列は 422。SEC-02） (136.8392ms)
+  ✔ ACCOUNTING は他人の未提出下書きを閲覧できない（GET 403 / scope=all に含まれない）。ADMIN と本人は可（SEC-06） (190.7547ms)
+  ✔ ルートテスト（ADMIN）: 保存済み / 未保存定義 / shadowed_by / 警告 (140.0819ms)
+  ✔ 一覧: scope / status / q / ページング。scope=all は経理・管理者のみ (127.5247ms)
+✔ reports / approvals / dashboard API (4765.0449ms)
+READY http://localhost:54262
+▶ seed-samples: SPEC 10.2 / 10.3 の再現
+  ✔ 起動時に 12 件が投入され、id はサンプル番号順、状態は 10.2 の状態列と一致する (3.4284ms)
+  ✔ 現在ステップ: #2 / #8 / #11 / #12 は部門長承認、#4 は役員承認（ALL 1/2） (1.0672ms)
+  ✔ ESCALATE / DEPT_MANAGER_OF / SAME_APPROVER 不成立: #6 #9 #12 の候補者と #5 #10 の経路 (2.0815ms)
+  ✔ #3 差戻し（コメント・税区分分割）、#7 却下コメント、#11 適格請求書なし → T10N80 (0.7335ms)
+  ✔ 仕訳: #5 確定済（支払待ち）、#9 DRAFT あり、#10 AUTO_PAID（journalized_at = paid_at） (0.8636ms)
+  ✔ 10.3 yamada: 要対応 差戻し 1・下書き 1、承認中 2、承認待ち 0 (162.259ms)
+  ✔ 10.3 sato: 承認済 1、承認待ち #2・#11（部門長承認） (97.823ms)
+  ✔ 10.3 shacho: 承認待ち #12 / senmu: 承認中 1・承認待ち #4（ALL 残り 1） (189.9461ms)
+  ✔ 10.3 takahashi: 承認待ち #8（部門長承認）、仕訳待ち #6・#9（下書きあり）、支払待ち #5 (143.665ms)
+  ✔ 10.3 admin: 進行中タスク 5 件、監査ログに投入時の操作が残る (116.524ms)
+  ✔ 再初期化しても二重投入されない（users が存在する DB は seed をスキップ） (0.7005ms)
+✔ seed-samples: SPEC 10.2 / 10.3 の再現 (1681.6601ms)
+READY http://localhost:54265
+▶ server.js CLI
+  ✔ node:sqlite が読み込めない起動は日本語メッセージで exit 1（英語のスタックトレースにしない。SC-01） (245.1309ms)
+  ✔ --reset-demo: 停止中なら DB を作り直して exit 0、2 回目も成功する (1836.4593ms)
+  ✔ --reset-demo: サーバ稼働中は DB を削除できず「初期化に失敗しました」で exit 1。稼働中の DB は変わらない（SC-02） (880.1441ms)
+✔ server.js CLI (2966.5682ms)
+▶ util: 日時
+  ✔ nowIso は YYYY-MM-DDTHH:mm:ss+09:00 形式 (1.6498ms)
+  ✔ nowIso は UTC から +9 時間で計算する（TZ に依存しない） (0.4768ms)
+  ✔ today は YYYY-MM-DD (0.342ms)
+✔ util: 日時 (4.5571ms)
+▶ util: bind
+  ✔ undefined→null / boolean→1,0 / Date→ISO / 整数→BigInt / その他はそのまま (5.0585ms)
+  ✔ 配列・オブジェクトは要素ごとに正規化する (0.5607ms)
+✔ util: bind (6.1554ms)
+▶ util: calcTax（SPEC 4.3）
+  ✔ FLOOR: 10,000×10%→909、5,000→454、3,240×8%→240 (0.82ms)
+  ✔ ROUND: 5,000×10%→455、10,000→909、3,240×8%→240 (0.2991ms)
+  ✔ 控除割合 80% / 50% は税額算出後に同じ丸めで適用 (0.2988ms)
+  ✔ rate=0 や不正値は 0 (0.2729ms)
+  ✔ ΣNET + ΣTAX = ΣGROSS（明細別計算の恒等式） (0.446ms)
+✔ util: calcTax（SPEC 4.3） (2.7004ms)
+▶ util: 年度・採番
+  ✔ fiscalYear は開始月より前なら前年 (0.3208ms)
+  ✔ formatReportNo / formatEntryNo (0.2513ms)
+  ▶ nextSequence（in-memory DB）
+    ✔ 行が無ければ作成して 1、以後 +1。名前ごとに独立 (0.8021ms)
+    ✔ tx ロールバックで採番も戻る (0.8025ms)
+    ✔ audit は user 無しで user_id NULL を記録する (0.7613ms)
+    ✔ db.run / get / all は boolean / undefined / 整数を自動正規化する (0.5812ms)
+    ✔ tx の入れ子は外側に参加し、非同期コールバックは拒否する (2.0061ms)
+  ✔ nextSequence（in-memory DB） (10.9302ms)
+✔ util: 年度・採番 (11.8655ms)
+▶ util: csvText（SPEC 7.4）
+  ✔ 必ず引用符で囲み、" は "" に (0.5865ms)
+  ✔ 先頭が = + - @ タブ CR なら ' を付与 (0.2504ms)
+✔ util: csvText（SPEC 7.4） (1.0162ms)
+▶ util: 検証ヘルパ
+  ✔ isDateStr は実在日付のみ true (0.6917ms)
+  ✔ isInt / inRange / toInt (0.4451ms)
+  ✔ requireFields は欠落を 422 details にまとめる (0.8845ms)
+  ✔ requireId は正の整数のみ。不正は 404 (0.5972ms)
+  ✔ parseBool (0.1972ms)
+  ✔ paginate は limit 既定 50・最大 500・offset 既定 0 (0.3353ms)
+  ✔ HttpError / validationError の形 (0.2129ms)
+✔ util: 検証ヘルパ (3.7529ms)
+ℹ tests 237
+ℹ suites 54
+ℹ pass 237
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15700.0644

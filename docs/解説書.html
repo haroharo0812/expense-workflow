@@ -1,0 +1,1678 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>経費精算ワークフロー 解説書</title>
+<style>
+  :root { --ink:#1b2430; --sub:#4b5563; --line:#c8ced8; --head:#e9eef5; --accent:#1f5fa8; --warn:#b45309; --ok:#2e7d32; --bg:#ffffff; }
+  * { box-sizing: border-box; }
+  html, body { background: var(--bg); color: var(--ink); margin: 0; padding: 0; }
+  body { font-family: system-ui, "Yu Gothic UI", "Meiryo", "Hiragino Sans", sans-serif; font-size: 14px; line-height: 1.7; }
+  .doc { max-width: 1100px; margin: 0 auto; padding: 24px 28px 64px; }
+  h1 { font-size: 26px; margin: 0 0 8px; border-bottom: 3px solid var(--accent); padding-bottom: 8px; }
+  h2 { font-size: 21px; margin: 40px 0 12px; padding: 6px 10px; border-left: 8px solid var(--accent); background: var(--head); page-break-before: always; break-before: page; }
+  h2.first { page-break-before: auto; break-before: auto; }
+  h3 { font-size: 17px; margin: 26px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+  h4 { font-size: 15px; margin: 18px 0 6px; color: var(--accent); }
+  p { margin: 6px 0 10px; }
+  ul, ol { margin: 6px 0 10px; padding-left: 24px; }
+  li { margin: 2px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; font-size: 13px; page-break-inside: auto; }
+  th, td { border: 1px solid var(--line); padding: 4px 7px; vertical-align: top; text-align: left; }
+  th { background: var(--head); font-weight: 600; }
+  tr { page-break-inside: avoid; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.c, th.c { text-align: center; }
+  code { font-family: Consolas, "Cascadia Mono", "BIZ UDGothic", monospace; font-size: 12.5px; background: #f1f4f8; padding: 0 4px; border-radius: 3px; }
+  pre { font-family: Consolas, "Cascadia Mono", "BIZ UDGothic", monospace; font-size: 12px; line-height: 1.5; background: #f6f8fb; border: 1px solid var(--line); padding: 10px 12px; overflow-x: auto; white-space: pre; margin: 8px 0 14px; page-break-inside: avoid; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  figure { margin: 14px 0 18px; page-break-inside: avoid; }
+  figure img { max-width: 100%; height: auto; border: 1px solid #b8c0cc; display: block; }
+  figure svg { width: 100%; height: auto; display: block; border: 1px solid #dde3ea; background: #fff; }
+  figcaption { font-size: 12.5px; color: var(--sub); margin-top: 5px; }
+  .meta { border: 1px solid var(--line); background: #fbfcfe; padding: 10px 14px; margin: 12px 0 18px; }
+  .meta table { margin: 0; width: auto; }
+  .meta td, .meta th { border: none; padding: 2px 14px 2px 0; }
+  .toc { border: 1px solid var(--line); padding: 12px 18px; margin: 12px 0 20px; background: #fbfcfe; columns: 2; column-gap: 32px; }
+  .toc ol { margin: 0; padding-left: 20px; }
+  .toc li { break-inside: avoid; }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  a { color: var(--accent); }
+  .note { border-left: 5px solid var(--warn); background: #fff8ee; padding: 8px 12px; margin: 10px 0 14px; }
+  .tip { border-left: 5px solid var(--ok); background: #f0f8f1; padding: 8px 12px; margin: 10px 0 14px; }
+  .expect { border: 1px dashed var(--accent); background: #f3f7fc; padding: 8px 12px; margin: 8px 0 14px; }
+  .expect strong { color: var(--accent); }
+  .btn { display: inline-block; border: 1px solid #7a8698; border-radius: 4px; padding: 0 6px; font-size: 12.5px; background: #fff; line-height: 1.5; }
+  .kbd { font-family: Consolas, monospace; border: 1px solid #999; border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 12px; background: #fafafa; }
+  .small { font-size: 12.5px; color: var(--sub); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } .toc { columns: 1; } }
+  @page { size: A4; margin: 15mm; }
+  @media print {
+    body { font-size: 9pt; line-height: 1.4; }
+    .doc { max-width: none; padding: 0; }
+    h1 { font-size: 18pt; }
+    h2 { font-size: 14pt; background: #eee; margin: 0 0 6px; padding: 4px 8px; }
+    h3 { font-size: 11.5pt; margin: 10px 0 4px; }
+    h4 { font-size: 10pt; margin: 8px 0 3px; }
+    p { margin: 2px 0 5px; }
+    ul, ol { margin: 2px 0 5px; }
+    li { margin: 0; }
+    table { font-size: 8pt; margin: 3px 0 7px; }
+    th, td { padding: 1px 4px; }
+    pre { font-size: 7.5pt; line-height: 1.3; padding: 5px 7px; margin: 3px 0 7px; white-space: pre-wrap; word-break: break-all; }
+    code { font-size: 8pt; }
+    a { color: var(--ink); text-decoration: none; }
+    .toc { columns: 2; padding: 6px 12px; }
+    .meta { padding: 6px 10px; margin: 8px 0 10px; }
+    figure { margin: 5px 0 8px; }
+    figure img { max-width: 100%; max-height: 112mm; width: auto; margin: 0 auto; }
+    figure svg { max-height: 100mm; width: auto; margin: 0 auto; }
+    figcaption { font-size: 8pt; margin-top: 2px; text-align: center; }
+    .note, .tip, .expect { padding: 4px 8px; margin: 5px 0 7px; }
+  }
+</style>
+</head>
+<body>
+<div class="doc">
+
+<h1>経費精算ワークフロー 解説書</h1>
+<div class="meta">
+  <table>
+    <tr><th>文書名</th><td>経費精算ワークフロー 解説書</td></tr>
+    <tr><th>版</th><td>1.0</td></tr>
+    <tr><th>作成日</th><td>2026-09-05</td></tr>
+    <tr><th>対象システム版</th><td>経費精算ワークフロー（expense-workflow）SPEC v1.3 準拠。Windows 11 / Node.js 24 / 依存パッケージゼロ / node:sqlite / Vanilla JS SPA</td></tr>
+    <tr><th>読者</th><td>利用者（申請者・承認者・経理）、管理者、評価者</td></tr>
+    <tr><th>関連文書</th><td><code>docs/SPEC.md</code>（仕様書・実装契約）、<code>README.md</code>（導入手順）、<code>docs/設計書.html</code>（設計書）</td></tr>
+  </table>
+</div>
+
+<nav class="toc" aria-label="目次">
+<ol>
+  <li><a href="#ch1">はじめに</a></li>
+  <li><a href="#ch2">5 分で一巡するデモウォークスルー</a></li>
+  <li><a href="#ch3">申請者の操作</a></li>
+  <li><a href="#ch4">承認者の操作</a></li>
+  <li><a href="#ch5">経理の操作</a></li>
+  <li><a href="#ch6">管理者の操作</a></li>
+  <li><a href="#ch7">承認ルートの設計ガイド</a></li>
+  <li><a href="#ch8">仕訳テンプレートの設計ガイド</a></li>
+  <li><a href="#ch9">制約事項と運用上の注意</a></li>
+  <li><a href="#ch10">カスタマイズの手引き</a></li>
+  <li><a href="#ch11">トラブルシュート</a></li>
+  <li><a href="#ch12">用語集</a></li>
+</ol>
+</nav>
+
+<!-- ===================================================== 1 ===================================================== -->
+<section id="ch1">
+<h2 class="first">1. はじめに</h2>
+
+<h3 id="ch1-1">1.1 このシステムでできること</h3>
+<p>経費精算ワークフローは、Windows 11 のローカル PC 1 台で「経費申請 → 承認 → 仕訳作成 → CSV 出力」までを完結させる Web アプリケーションです。追加のパッケージやビルドは不要で、Node.js の標準機能だけで動作します。データは PC 内の SQLite ファイル（<code>data/expense.db</code>）に保存され、外部のサーバやインターネットには接続しません。</p>
+<ul>
+  <li><strong>申請</strong>: 申請者が明細（1 領収書 = 1 明細）を入力し、承認ルートを事前確認してから提出します。差戻し・取下げ後の再提出、複製による再申請ができます。</li>
+  <li><strong>承認</strong>: 承認ルート（条件とステップ列）に従って承認者が決まり、承認者は自分の承認待ち一覧から承認・却下・差戻しを行います。全員承認（ALL）、部門長本人の申請の上位エスカレーション、不在時の委任、管理者の代理承認に対応します。</li>
+  <li><strong>仕訳</strong>: 経理が承認済の申請から仕訳テンプレートで複合仕訳（税抜経理・税込経理・明細別など）を生成し、下書きを編集して確定します。確定取消と反対仕訳で訂正できます。</li>
+  <li><strong>CSV 出力</strong>: 確定した仕訳を 20 列固定の CSV（UTF-8 BOM 付き）で会計ソフトへ渡します。</li>
+  <li><strong>自由設計</strong>: 承認ルートと仕訳テンプレートは管理画面で編集でき、保存前に「テスト実行」「プレビュー」で結果を確認できます。</li>
+  <li><strong>ログイン別の見え方</strong>: ログインしたアカウントごとに「自分の申請状況」と「自分の承認対象」が表示されます。</li>
+</ul>
+
+<figure>
+<svg viewBox="0 0 960 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="全体の流れ" font-family='system-ui,"Yu Gothic UI",Meiryo,sans-serif' font-size="13">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="300" fill="#fff"/>
+  <!-- boxes -->
+  <rect x="24" y="40" width="200" height="72" rx="8" fill="#e3edf9" stroke="#1f5fa8" stroke-width="2"/>
+  <text x="124" y="68" text-anchor="middle" font-size="16" font-weight="bold" fill="#1f5fa8">申請者</text>
+  <text x="124" y="92" text-anchor="middle" fill="#1b2430">明細入力・提出・再提出</text>
+  <rect x="268" y="40" width="200" height="72" rx="8" fill="#e6f3e7" stroke="#2e7d32" stroke-width="2"/>
+  <text x="368" y="68" text-anchor="middle" font-size="16" font-weight="bold" fill="#2e7d32">承認者</text>
+  <text x="368" y="92" text-anchor="middle">承認・却下・差戻し</text>
+  <rect x="512" y="40" width="200" height="72" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/>
+  <text x="612" y="68" text-anchor="middle" font-size="16" font-weight="bold" fill="#c77700">経理</text>
+  <text x="612" y="92" text-anchor="middle">仕訳作成・確定・CSV出力</text>
+  <rect x="756" y="40" width="180" height="72" rx="8" fill="#f1f1f1" stroke="#6b7280" stroke-width="2"/>
+  <text x="846" y="68" text-anchor="middle" font-size="16" font-weight="bold" fill="#4b5563">会計ソフト</text>
+  <text x="846" y="92" text-anchor="middle">CSV 取込（外部）</text>
+  <!-- arrows -->
+  <line x1="224" y1="76" x2="266" y2="76" stroke="#4b5563" stroke-width="2" marker-end="url(#a1)"/>
+  <text x="245" y="66" text-anchor="middle" font-size="12">提出</text>
+  <line x1="468" y1="76" x2="510" y2="76" stroke="#4b5563" stroke-width="2" marker-end="url(#a1)"/>
+  <text x="489" y="66" text-anchor="middle" font-size="12">承認</text>
+  <line x1="712" y1="76" x2="754" y2="76" stroke="#4b5563" stroke-width="2" marker-end="url(#a1)"/>
+  <text x="733" y="66" text-anchor="middle" font-size="12">CSV</text>
+  <!-- states -->
+  <text x="124" y="146" text-anchor="middle" font-size="12" fill="#4b5563">申請の状態</text>
+  <rect x="34" y="156" width="82" height="30" rx="15" fill="#fff" stroke="#1f5fa8"/><text x="75" y="176" text-anchor="middle" font-size="12">下書き</text>
+  <rect x="132" y="156" width="82" height="30" rx="15" fill="#fff" stroke="#1f5fa8"/><text x="173" y="176" text-anchor="middle" font-size="12">承認中</text>
+  <rect x="327" y="156" width="82" height="30" rx="15" fill="#fff" stroke="#2e7d32"/><text x="368" y="176" text-anchor="middle" font-size="12">承認済</text>
+  <rect x="522" y="156" width="82" height="30" rx="15" fill="#fff" stroke="#c77700"/><text x="563" y="176" text-anchor="middle" font-size="12">仕訳済</text>
+  <rect x="620" y="156" width="82" height="30" rx="15" fill="#fff" stroke="#c77700"/><text x="661" y="176" text-anchor="middle" font-size="12">支払済</text>
+  <line x1="116" y1="171" x2="130" y2="171" stroke="#4b5563" stroke-width="1.5" marker-end="url(#a1)"/>
+  <line x1="214" y1="171" x2="325" y2="171" stroke="#4b5563" stroke-width="1.5" marker-end="url(#a1)"/>
+  <line x1="409" y1="171" x2="520" y2="171" stroke="#4b5563" stroke-width="1.5" marker-end="url(#a1)"/>
+  <line x1="604" y1="171" x2="618" y2="171" stroke="#4b5563" stroke-width="1.5" marker-end="url(#a1)"/>
+  <text x="270" y="200" text-anchor="middle" font-size="12" fill="#4b5563">承認ルートのステップを順に承認</text>
+  <text x="612" y="216" text-anchor="middle" font-size="12" fill="#4b5563">承認仕訳の確定 → 仕訳済 / 支払仕訳の確定 → 支払済</text>
+  <!-- legend -->
+  <rect x="24" y="248" width="14" height="14" fill="#e3edf9" stroke="#1f5fa8"/><text x="44" y="260" font-size="12">申請者の操作</text>
+  <rect x="150" y="248" width="14" height="14" fill="#e6f3e7" stroke="#2e7d32"/><text x="170" y="260" font-size="12">承認者の操作</text>
+  <rect x="276" y="248" width="14" height="14" fill="#fdf1e2" stroke="#c77700"/><text x="296" y="260" font-size="12">経理の操作</text>
+  <rect x="380" y="248" width="14" height="14" fill="#f1f1f1" stroke="#6b7280"/><text x="400" y="260" font-size="12">システム外（会計ソフト側の処理）</text>
+  <text x="24" y="288" font-size="12" fill="#4b5563">管理者は、この流れの土台となるユーザー・部門・マスタ・承認ルート・仕訳テンプレートを管理画面で設計します。</text>
+</svg>
+<figcaption>図 1: 全体の流れ（役割と申請の状態の対応）</figcaption>
+</figure>
+
+<h4>役割（ロール）</h4>
+<table>
+  <thead><tr><th>役割</th><th>ロールコード</th><th>できること</th></tr></thead>
+  <tbody>
+    <tr><td>一般（全員）</td><td>（なし）</td><td>自分の申請の作成・編集・提出・取下げ・取消・複製、自分の申請状況の閲覧</td></tr>
+    <tr><td>承認者</td><td>（承認ルートで決まる）</td><td>自分が候補者となっている承認タスクの承認・却下・差戻し。部門長は部門マスタの「部門長」で表現します（ロールではありません）</td></tr>
+    <tr><td>経理</td><td><code>ACCOUNTING</code></td><td>提出済み申請の閲覧、仕訳の生成・編集・確定・確定取消・反対仕訳、CSV 出力</td></tr>
+    <tr><td>役員</td><td><code>EXECUTIVE</code></td><td>承認ステップの対象（ロール指定の承認者）としてのみ使用</td></tr>
+    <tr><td>管理者</td><td><code>ADMIN</code></td><td>全マスタ保守、承認ルート・仕訳テンプレート設計、監査ログ閲覧、代理承認、パスワード初期化、バックアップ</td></tr>
+  </tbody>
+</table>
+<p class="small">1 ユーザーに複数ロールを付けられます。ロールは管理者が追加定義できます（承認ステップの対象に使うため）。</p>
+
+<h3 id="ch1-2">1.2 動作環境</h3>
+<table>
+  <thead><tr><th>項目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>OS</td><td>Windows 11（Windows 10 でも Node.js が動けば利用できます）</td></tr>
+    <tr><td>ランタイム</td><td>Node.js <strong>v22.16 以上</strong>（推奨 <strong>v24 LTS</strong>）。<code>node -v</code> で確認します。<code>node:sqlite</code> を使うため、これより古い版では起動時に日本語メッセージを表示して終了します</td></tr>
+    <tr><td>依存パッケージ</td><td>ゼロ。<code>npm install</code> もビルドも不要です</td></tr>
+    <tr><td>ブラウザ</td><td>Microsoft Edge / Google Chrome の最新版。表示幅 1,280px 以上を基準に設計しています</td></tr>
+    <tr><td>ネットワーク</td><td>不要（完全オフラインで動作。外部 CDN・Web フォントを参照しません）。待受は <code>127.0.0.1</code> のみで、他の PC からは接続できません</td></tr>
+    <tr><td>データ</td><td><code>data/expense.db</code>（SQLite、WAL モード）。初回起動時に自動作成されます</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch1-3">1.3 起動方法</h3>
+<table>
+  <thead><tr><th>方法</th><th>手順</th></tr></thead>
+  <tbody>
+    <tr><td>ダブルクリック</td><td>フォルダ内の <code>start.cmd</code> をダブルクリックします。数秒後にブラウザで <code>http://localhost:8787</code> が自動的に開きます</td></tr>
+    <tr><td>コマンド</td><td>フォルダで <code>node --disable-warning=ExperimentalWarning server.js</code>（または <code>npm start</code>）を実行し、ブラウザで <code>http://localhost:8787</code> を開きます</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>コンソールに <code>READY http://localhost:8787</code> と表示されれば起動完了です。</li>
+  <li>初回起動時に <code>data/expense.db</code> が作成され、<code>config.json</code> の <code>demoMode</code> が <code>true</code>（既定）のときはデモ用のマスタとサンプル申請 12 件が投入されます。</li>
+  <li>終了は起動したウィンドウで <span class="kbd">Ctrl</span>+<span class="kbd">C</span> を押します（DB を安全に閉じます）。</li>
+  <li>ポートが使用中のときは「ポート 8787 は使用中です。config.json の port を変更してください」と表示して終了します（11 章）。</li>
+</ul>
+<p><code>start.cmd</code> の内容は次の 5 行だけです（メモ帳で確認できます）。</p>
+<pre><code>@echo off
+chcp 65001 &gt;nul
+cd /d %~dp0
+node --disable-warning=ExperimentalWarning server.js
+pause</code></pre>
+
+<h4>他の PC への導入（無償）</h4>
+<ol>
+  <li><a href="https://nodejs.org/" target="_blank" rel="noopener">nodejs.org</a> から v24 LTS の Windows インストーラを入手してインストールします（既定設定のままで構いません）。</li>
+  <li><code>expense-workflow</code> フォルダをまるごとコピーします（<code>node_modules</code> は存在しません。<code>data/</code> はコピー不要です）。</li>
+  <li><code>start.cmd</code> をダブルクリックします。</li>
+</ol>
+<p class="small">既存のデータを持ち込むときは、サーバ停止後の <code>data/expense.db</code> をコピーするか、管理画面のバックアップ（<code>data/backup-YYYYMMDD-HHmmss.db</code>）を <code>expense.db</code> に改名して <code>data/</code> に置きます。WAL 使用中の <code>-wal</code> / <code>-shm</code> ファイルはコピーしないでください（9 章）。</p>
+
+<h3 id="ch1-4">1.4 ログイン</h3>
+<figure>
+<img src="img/01-login.png" alt="ログイン画面。会社名、ログインID・パスワード欄、ログインボタン、デモアカウントのヒント一覧">
+<figcaption>図 2: ログイン画面（デモアカウントのヒント表示。行をクリックすると ID とパスワードが入力欄に転記されます）</figcaption>
+</figure>
+<ul>
+  <li>ログインID とパスワードを入力して <span class="btn">ログイン</span> を押します。デモモードでは「デモアカウント（クリックで転記）」の行をクリックすると入力欄に転記されます。</li>
+  <li>ログインに 5 分以内に 5 回失敗すると、そのログインID は 5 分間ロックされます（「ログイン試行が上限に達しました。N 分後に再試行してください」と表示され、入力欄の下に秒読みが出ます）。ロックはサーバのメモリ上だけなので、サーバを再起動すると解除されます。</li>
+  <li>ログイン状態は 12 時間で切れます。切れた状態で操作するとログイン画面に戻り、ログイン後に元の画面へ復帰します。</li>
+  <li>右上の <span class="btn">ログアウト</span> でログアウトします。</li>
+</ul>
+
+<h3 id="ch1-5">1.5 デモアカウント</h3>
+<p>パスワードは <code>admin</code> のみ <code>admin1234</code>、他はすべて <code>pass1234</code> です。</p>
+<table>
+  <thead><tr><th>ログインID</th><th>氏名</th><th>所属</th><th>役割</th></tr></thead>
+  <tbody>
+    <tr><td><code>admin</code></td><td>管理者</td><td>管理部</td><td>ADMIN（全マスタ保守・ルート／テンプレート設計・監査ログ・代理承認・バックアップ）</td></tr>
+    <tr><td><code>shacho</code></td><td>社長 太郎</td><td>経営（役員室）（部門長）</td><td>EXECUTIVE（役員）</td></tr>
+    <tr><td><code>senmu</code></td><td>専務 次郎</td><td>経営（役員室）</td><td>EXECUTIVE（役員）</td></tr>
+    <tr><td><code>sato</code></td><td>佐藤 一郎</td><td>営業部（部門長）</td><td>一般</td></tr>
+    <tr><td><code>yamada</code></td><td>山田 花子</td><td>営業部</td><td>一般</td></tr>
+    <tr><td><code>tanaka</code></td><td>田中 健</td><td>開発部（部門長）</td><td>一般</td></tr>
+    <tr><td><code>ito</code></td><td>伊藤 美咲</td><td>開発部</td><td>一般</td></tr>
+    <tr><td><code>takahashi</code></td><td>高橋 誠</td><td>管理部（部門長）</td><td>ACCOUNTING（経理）</td></tr>
+    <tr><td><code>suzuki</code></td><td>鈴木 恵</td><td>管理部</td><td>ACCOUNTING（経理）</td></tr>
+  </tbody>
+</table>
+<p class="small">部門は 経営（役員室）の配下に 営業部・開発部・管理部 がある 2 階層です。デモ会社名は「サンプル株式会社」です。</p>
+
+<h3 id="ch1-6">1.6 画面構成とメニュー</h3>
+<p>画面上部のメニューはロールに応じて表示されます。</p>
+<table>
+  <thead><tr><th>メニュー</th><th>画面（hash）</th><th>表示される人</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>ダッシュボード</td><td><code>#/</code></td><td>全員</td><td>要対応（差戻し／取下げ／下書き）、自分の申請の状態別件数、承認待ち件数、最近の申請。経理には仕訳待ち／支払待ち／未確定仕訳の件数</td></tr>
+    <tr><td>申請</td><td><code>#/reports</code></td><td>全員</td><td>申請一覧・作成・編集・詳細</td></tr>
+    <tr><td>承認</td><td><code>#/approvals</code></td><td>全員</td><td>承認待ち・処理済</td></tr>
+    <tr><td>経理</td><td><code>#/accounting</code></td><td>ACCOUNTING</td><td>仕訳待ち・支払待ち・仕訳一覧・CSV出力、仕訳詳細</td></tr>
+    <tr><td>管理（ドロップダウン）</td><td><code>#/admin/...</code></td><td>ADMIN</td><td>ユーザー／部門／勘定科目／税区分／経費区分／支払方法／ロール／承認ルート／仕訳テンプレート／進行中タスク／監査ログ／設定</td></tr>
+    <tr><td>アカウント</td><td><code>#/account</code></td><td>全員</td><td>自分の情報の確認、パスワード変更</td></tr>
+  </tbody>
+</table>
+<h4>共通の操作</h4>
+<ul>
+  <li>一覧の行をクリックすると詳細画面が開きます。行内のボタンはそれぞれの操作になります。</li>
+  <li>操作結果は画面右上のトースト（「保存しました」「提出しました」など）で通知されます。</li>
+  <li>別のタブや他の利用者が同じ申請・仕訳を先に更新していた場合は「他の操作で更新されています。再読込してください」と表示されます。画面を再読込して最新の状態から操作し直してください。</li>
+  <li>数値は 3 桁区切り、日付は <code>YYYY/MM/DD</code>、日時は <code>YYYY/MM/DD HH:mm</code> で表示されます。</li>
+  <li>ボタンの文言は全画面で統一されています: 保存 / 提出 / 再提出 / 取下げ / 取消 / 複製 / 承認 / 却下 / 差戻し / 仕訳作成 / プレビュー / 確定 / 確定取消 / 反対仕訳 / 破棄 / CSV出力。</li>
+</ul>
+
+<h3 id="ch1-7">1.7 デモデータの初期化（reset.cmd）</h3>
+<p>デモを最初からやり直すときは、<strong>サーバを停止してから</strong> <code>reset.cmd</code> をダブルクリックします（または <code>node server.js --reset-demo</code> / <code>npm run reset</code>）。</p>
+<ul>
+  <li><code>data/expense.db</code>（<code>-wal</code> / <code>-shm</code> を含む）を削除し、マスタとサンプル申請を投入し直して<strong>終了します</strong>（サーバは起動しません）。続けて <code>start.cmd</code> で起動してください。</li>
+  <li>サーバが起動中のまま実行すると「初期化に失敗しました: … を削除できません（サーバが起動中の可能性があります。先に停止してください）」と表示され、DB は変更されません。</li>
+  <li>サンプル申請の日時は初期化した日を基準に相対的に設定されます（例: 3 日前に提出、など）。</li>
+</ul>
+
+<h3 id="ch1-8">1.8 実運用時の設定</h3>
+<p>設定はフォルダ直下の <code>config.json</code> に記述します（省略時は既定値）。環境変数 <code>EWF_PORT</code> / <code>EWF_HOST</code> / <code>EWF_DATA_DIR</code> / <code>EWF_OPEN_BROWSER=0|1</code> / <code>EWF_DEMO=0|1</code> でも上書きできます（優先順位: 環境変数 &gt; config.json &gt; 既定値）。</p>
+<pre><code>{ "host": "127.0.0.1", "port": 8787, "dataDir": "data", "sessionHours": 12,
+  "cookieSecure": false, "allowedHosts": ["localhost", "127.0.0.1", "[::1]"],
+  "openBrowser": true, "demoMode": true }</code></pre>
+<table>
+  <thead><tr><th>やりたいこと</th><th>手順</th></tr></thead>
+  <tbody>
+    <tr><td>デモデータ無しで開始する</td><td><code>demoMode</code> を <code>false</code> にし、<strong>新規の DB</strong>（<code>data/</code> を空にする）で起動します。<code>admin</code> だけが作成され、初期パスワードが起動時のコンソールに <strong>1 回だけ</strong>表示されます。初回ログイン時はパスワード変更画面（アカウント）が表示され、変更するまで他の画面は使えません</td></tr>
+    <tr><td>ユーザー・部門・マスタを登録する</td><td><code>admin</code> でログインし、管理メニューから 部門 → ユーザー（所属・ロール）→ 部門長 の順に登録します。承認ルート・仕訳テンプレートは既定のもの（<code>R_STD</code> / <code>J_STD</code> / <code>J_PAY</code>）が入っているので、必要に応じて編集します（7 章・8 章）</td></tr>
+    <tr><td>他の PC から使う</td><td><code>host</code> を <code>"0.0.0.0"</code> にし、<code>allowedHosts</code> に接続に使うホスト名／IP を追加します（例 <code>["localhost","127.0.0.1","[::1]","192.168.1.10"]</code>）。<strong>その際は必ず全デモアカウントのパスワードを変更するか、<code>demoMode=false</code> で運用してください</strong>。HTTPS リバースプロキシ配下で使う場合のみ <code>cookieSecure</code> を <code>true</code> にします</td></tr>
+    <tr><td>パスワードを変更する</td><td>各利用者は右上の「アカウント」から変更します（8〜128 文字、英字と数字を各 1 文字以上、ログインID と同一不可、前後空白不可）。忘れた場合は <code>admin</code> が 管理 &gt; ユーザー &gt; <span class="btn">パスワード初期化</span> を行います（新パスワードは応答で 1 回だけ表示。次回ログインで変更を強制）</td></tr>
+    <tr><td>バックアップを取る</td><td>管理 &gt; 設定 &gt; <span class="btn">バックアップ</span>（稼働中でも整合したコピーを <code>data/backup-YYYYMMDD-HHmmss.db</code> に作成）。DB ファイルを直接コピーする場合はサーバ停止後に <code>data/expense.db</code> のみをコピーします</td></tr>
+    <tr><td>ポートを変える</td><td><code>config.json</code> の <code>port</code> を変更し（例 <code>8788</code>）、ブラウザで <code>http://localhost:&lt;port&gt;</code> を開きます</td></tr>
+    <tr><td>ログイン画面のヒントを消す</td><td>管理 &gt; 設定 の「ログイン画面にデモアカウントのヒントを表示する」を外します（<code>demoMode=false</code> のときはそもそも表示されません）</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch1-9">1.9 アカウント画面（自分の情報とパスワード変更）</h3>
+<figure>
+<img src="img/28-account.png" alt="アカウント画面。左に自分の情報、右にパスワード変更フォーム">
+<figcaption>図 3: アカウント画面（自分の情報の確認とパスワード変更）</figcaption>
+</figure>
+<ul>
+  <li>「自分の情報」には 名前 / ログインID / メール / 部門 / ロール / 部門長である部門 / 承認の委任先 が表示されます。所属・ロール・委任設定の変更は管理者に依頼します。</li>
+  <li>「パスワード変更」で 現在のパスワード / 新しいパスワード / 新しいパスワード（確認）を入力して <span class="btn">保存</span> を押します。変更するとこの端末以外のログイン状態は解除されます。</li>
+  <li>管理者が初期化したパスワードでログインした直後は「パスワードの変更が必要です」のバナーが表示され、変更するまで他の画面は使えません。</li>
+</ul>
+</section>
+
+
+<!-- ===================================================== 2 ===================================================== -->
+<section id="ch2">
+<h2>2. 5 分で一巡するデモウォークスルー</h2>
+<p>デモデータには 12 件のサンプル申請が入っています。この章では、差戻し中の申請を再提出し、承認 → 仕訳 → 支払 → CSV 出力 → 管理者の確認まで、5 つのアカウントを切り替えて一巡します。やり直すときは <code>reset.cmd</code>（1.7 節）で初期化できます。</p>
+
+<h3 id="ch2-1">2.1 サンプル申請 12 件</h3>
+<p>申請番号（<code>EXP-2026-nnnnn</code>）は提出の時系列順に採番されるため、サンプル番号（#）とは一致しません。下表の申請番号は初期化直後の値です。</p>
+<table>
+  <thead><tr><th class="c">#</th><th>申請番号</th><th>申請者</th><th>件名</th><th class="num">合計（税込）</th><th>支払方法</th><th>状態</th><th>現在ステップ / 備考</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td>未採番</td><td>yamada</td><td>客先訪問交通費</td><td class="num">3,480</td><td>立替払い</td><td>下書き</td><td>未提出。編集・提出・削除の体験用</td></tr>
+    <tr><td class="c">2</td><td>EXP-2026-00008</td><td>yamada</td><td>展示会出張</td><td class="num">15,000</td><td>立替払い</td><td>承認中</td><td>R_STD 1 段目（sato 承認待ち）。明細 旅費交通費 10,000 + 会議費 5,000（8.3 節の数値例と同一）</td></tr>
+    <tr><td class="c">3</td><td>EXP-2026-00006</td><td>yamada</td><td>打合せ会議費</td><td class="num">8,640</td><td>立替払い</td><td>差戻し</td><td>sato のコメント「日付が領収書と不一致」。会議費（弁当）T08 3,240 + 会議費 T10 5,400。ウォークスルーの主役</td></tr>
+    <tr><td class="c">4</td><td>EXP-2026-00007</td><td>ito</td><td>検証機材購入</td><td class="num">120,000</td><td>法人カード</td><td>承認中</td><td>R_HIGH 2 段目 役員承認 ALL（shacho 承認済 1/2、senmu 待ち）</td></tr>
+    <tr><td class="c">5</td><td>EXP-2026-00002</td><td>ito</td><td>開発合宿交通費</td><td class="num">42,000</td><td>立替払い</td><td>仕訳済</td><td>R_DEV 全承認済 → J_STD 確定済（JE-2026-00002）。支払待ち</td></tr>
+    <tr><td class="c">6</td><td>EXP-2026-00005</td><td>sato</td><td>営業部懇親会</td><td class="num">66,000</td><td>立替払い</td><td>承認済</td><td>R_ENT。部門長本人のため ESCALATE で shacho が承認、senmu 役員承認、takahashi 経理確認済。仕訳待ち</td></tr>
+    <tr><td class="c">7</td><td>EXP-2026-00003</td><td>tanaka</td><td>技術書購入</td><td class="num">9,900</td><td>立替払い</td><td>却下</td><td>takahashi コメント「私費対象のため却下」。複製して再申請する体験用</td></tr>
+    <tr><td class="c">8</td><td>EXP-2026-00010</td><td>suzuki</td><td>事務用品</td><td class="num">4,400</td><td>立替払い</td><td>承認中</td><td>R_STD 1 段目 部門長承認（takahashi 待ち）。承認すると 2 段目 経理確認は同一承認者のためスキップされ即「承認済」になります（2.4 節）</td></tr>
+    <tr><td class="c">9</td><td>EXP-2026-00004</td><td>takahashi</td><td>決算説明会会場費</td><td class="num">55,000</td><td>立替払い</td><td>承認済</td><td>R_STD。部門長本人 → ESCALATE で shacho 承認。経理確認は本人除外で suzuki が承認。J_STD の<strong>下書き仕訳（#3）あり</strong>（行編集 → 確定の体験用）</td></tr>
+    <tr><td class="c">10</td><td>EXP-2026-00001</td><td>ito</td><td>出張仮払精算</td><td class="num">30,000</td><td>仮払金精算</td><td>支払済</td><td>支払要否なし → 承認仕訳（JE-2026-00001）の確定と同時に支払済（AUTO_PAID）</td></tr>
+    <tr><td class="c">11</td><td>EXP-2026-00011</td><td>yamada</td><td>個人タクシー利用</td><td class="num">6,600</td><td>立替払い</td><td>承認中</td><td>R_STD 1 段目。適格請求書なし → 経過措置の税区分 T10N80（明細日付 2026-09-02）</td></tr>
+    <tr><td class="c">12</td><td>EXP-2026-00009</td><td>senmu</td><td>役員会議費</td><td class="num">12,000</td><td>立替払い</td><td>承認中</td><td>R_STD。経営（役員室）の部門長 shacho が候補</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch2-2">2.2 どのアカウントで何が見えるか（初期状態）</h3>
+<table>
+  <thead><tr><th>ログイン</th><th>ダッシュボード</th><th>承認待ち</th><th>経理</th><th>管理</th></tr></thead>
+  <tbody>
+    <tr><td>yamada</td><td>要対応: 差戻し 1・下書き 1、承認中 2</td><td>0 件</td><td>—</td><td>—</td></tr>
+    <tr><td>sato</td><td>自分の申請 承認済 1（#6）</td><td>#2、#11（部門長承認）</td><td>—</td><td>—</td></tr>
+    <tr><td>shacho</td><td>—</td><td>#12（部門長承認）</td><td>—</td><td>—</td></tr>
+    <tr><td>senmu</td><td>承認中 1</td><td>#4（役員承認 ALL、残り 1）</td><td>—</td><td>—</td></tr>
+    <tr><td>takahashi</td><td>自分の申請 承認済 1（#9）</td><td>#8（部門長承認）</td><td>仕訳待ち #6・#9（下書きあり）、支払待ち #5、未確定仕訳 1</td><td>—</td></tr>
+    <tr><td>admin</td><td>—</td><td>0 件</td><td>—</td><td>進行中タスク 5 件、監査ログ</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch2-3">2.3 手順 ① 申請者（yamada）: 差戻された申請を修正して再提出する</h3>
+<ol>
+  <li><code>yamada</code> / <code>pass1234</code> でログインします。ダッシュボードの「要対応」に <strong>差戻し 1 件</strong> が表示されます（図 4）。</li>
+  <li>「差戻し」をクリックすると差戻し状態の申請一覧が開きます。「打合せ会議費」（#3）の行をクリックして詳細を開きます。</li>
+  <li>上部の差戻しバナーに、差戻したステップ（部門長承認）・承認者（佐藤 一郎）・日時・コメント「日付が領収書と不一致」が表示されます（図 5）。承認ステップのステッパーでは 1 段目が「差戻し」、2 段目が「取消」になっています。</li>
+  <li><span class="btn">編集</span> を押して編集画面を開きます（図 6）。明細の日付を領収書どおりに修正します。</li>
+  <li>画面下部の「再提出」カードの「再提出コメント（任意）」に「日付修正しました」と入力し、<span class="btn">再提出</span> を押します。</li>
+  <li>「承認ルートの確認（再提出）」のモーダルで、採用される承認ルート「標準（R_STD）」と、各ステップの承認者（予定）（1. 部門長承認: 佐藤 一郎 / 2. 経理確認: 高橋 誠、鈴木 恵）を確認し、<span class="btn">再提出</span> を押します。</li>
+</ol>
+<figure>
+<img src="img/02-dashboard-yamada.png" alt="申請者ダッシュボード。要対応 2 件（差戻し 1・下書き 1）、状態別件数、最近の申請">
+<figcaption>図 4: 申請者（yamada）のダッシュボード。要対応ブロック・状態別件数カード・最近の申請</figcaption>
+</figure>
+<figure>
+<img src="img/04-report-detail-returned.png" alt="差戻し状態の申請詳細。差戻しバナー、明細、承認ステップのステッパー、履歴、申請情報">
+<figcaption>図 5: 差戻し状態の申請詳細（差戻しバナー・ステッパー・履歴）</figcaption>
+</figure>
+<figure>
+<img src="img/05-report-edit.png" alt="申請編集画面。差戻しバナー、ヘッダ、2 段構成の明細グリッド、合計、再提出コメント、保存・再提出ボタン">
+<figcaption>図 6: 申請編集画面（2 段の明細グリッド・差戻しバナー・再提出コメント）</figcaption>
+</figure>
+<div class="expect"><strong>期待結果:</strong> トースト「再提出しました」。詳細画面の状態が「承認中」になり、「再提出」バッジと「提出回数 2 回」が表示されます。承認ステップは第 2 回として 1 段目（部門長承認: 佐藤 一郎）から始まり、第 1 回の結果は折り畳み表示になります。履歴には「再提出」と入力したコメントが並びます。</div>
+
+<h3 id="ch2-4">2.4 手順 ② 承認者（sato）: 承認する</h3>
+<ol>
+  <li>ログアウトして <code>sato</code> / <code>pass1234</code> でログインし、メニュー「承認」を開きます。「承認待ち」タブに <strong>3 件</strong>（#2、#11、再提出された #3）が提出の古い順に並びます。#3 の申請番号の横には「再提出（第 2 回）」バッジが付きます。</li>
+  <li>#3「打合せ会議費」の行の <span class="btn">承認</span> を押すと、件名・申請者・金額・ステップを確認するモーダルが開きます（図 8 は #2 の例）。コメントは任意です。<span class="btn">承認</span> を押します。</li>
+  <li>明細やステッパーを確認してから処理したい場合は <span class="btn">開く</span>（または行クリック）で申請詳細を開き、上部の「承認操作」パネルから処理します（4.3 節）。</li>
+</ol>
+<figure>
+<img src="img/08-approvals-inbox.png" alt="承認待ち一覧。申請番号・件名・申請者/部門・金額・ステップ（1/2）・提出日時・経過日数・操作ボタン">
+<figcaption>図 7: 承認者（sato）の承認待ち一覧（初期状態の 2 件。ステップ位置 1/2 と経過日数を表示）</figcaption>
+</figure>
+<figure>
+<img src="img/09-approve-modal.png" alt="承認モーダル。件名・申請者・金額・ステップの確認とコメント欄、キャンセル・承認ボタン">
+<figcaption>図 8: 承認モーダル（コメントは任意。却下・差戻しでは必須になります）</figcaption>
+</figure>
+<div class="expect"><strong>期待結果:</strong> トースト「承認しました（次のステップ: 経理確認）」。承認待ちは 2 件になります。#3 は 2 段目「経理確認」（候補者 高橋 誠、鈴木 恵）へ進みます。</div>
+
+<h3 id="ch2-5">2.5 手順 ③ 経理（takahashi）: 承認して仕訳を作成・確定する</h3>
+<ol>
+  <li><code>takahashi</code> / <code>pass1234</code> でログインします。ダッシュボードに「承認待ち 2」（#3 の経理確認と #8 の部門長承認）と経理カード（仕訳待ち 2 / 支払待ち 1 / 未確定仕訳 1）が表示されます。</li>
+  <li>「承認」で #3 を <span class="btn">承認</span> します。最終ステップなので申請は「承認済」になります（トースト「承認しました（すべてのステップが完了し、申請は承認済になりました）」）。</li>
+  <li>メニュー「経理」の「仕訳待ち」タブを開くと #3 が加わっています（図 9 は初期状態）。#3 の行の <span class="btn">仕訳作成</span> を押します。</li>
+  <li>「仕訳作成 — 承認仕訳」モーダルで、仕訳テンプレートに「J_STD 標準（税抜経理）（既定）」が選ばれていることを確認し、<span class="btn">プレビュー</span> を押します。会議費が税区分ごと（T08 と T10）に 2 行へ分かれ、仮払消費税も T08 / T10 の 2 行、貸方は未払金 1 行になり、借方合計 8,640 = 貸方合計 8,640（差額 0）と表示されます（図 10 は #6 の例）。</li>
+  <li><span class="btn">この内容で作成</span> を押すと下書き仕訳が作成され、仕訳詳細画面（図 11 は #9 の下書きの例）が開きます。</li>
+  <li>仕訳行（編集）で任意の行の摘要を 1 行修正し、<span class="btn">保存</span> を押します。続けて <span class="btn">確定</span> を押し、確認ダイアログで <span class="btn">確定</span> を押します。</li>
+</ol>
+<figure>
+<img src="img/12-accounting-pending.png" alt="経理の仕訳待ちタブ。承認済の申請 2 件と、下書きありバッジ、仕訳作成ボタン">
+<figcaption>図 9: 経理画面「仕訳待ち」タブ（初期状態: #9 は下書きあり、#6 は仕訳作成待ち）</figcaption>
+</figure>
+<figure>
+<img src="img/13-journal-create-preview.png" alt="仕訳作成モーダル。J_STD のプレビュー結果: 交際費 60,000 / 仮払消費税 6,000 / 未払金 66,000、差額 0">
+<figcaption>図 10: 仕訳作成モーダル（#6「営業部懇親会」に J_STD を適用したプレビュー: 交際費 60,000 / 仮払消費税 6,000 / 未払金 66,000）</figcaption>
+</figure>
+<figure>
+<img src="img/14-journal-draft-edit.png" alt="仕訳詳細（下書き）。伝票と申請の情報、仕訳行の編集グリッド、貸借合計と差額、保存・確定・破棄ボタン">
+<figcaption>図 11: 仕訳詳細（下書き #3 の行編集。科目・部門・相手先・税区分・金額・摘要を編集できます）</figcaption>
+</figure>
+<div class="expect"><strong>期待結果:</strong> トースト「確定しました（JE-2026-000nn）。申請は「仕訳済」になりました」。仕訳番号が採番され（初期状態から操作した場合は <code>JE-2026-00003</code>）、仕訳の状態は「確定」、申請 #3 は「仕訳済」になります。#3 は立替払いの明細があるため「支払待ち」タブに移ります。</div>
+
+<h3 id="ch2-6">2.6 手順 ④ 経理（takahashi）: 支払仕訳を確定して CSV を出力する</h3>
+<ol>
+  <li>「経理」の「支払待ち」タブを開き、#3 の行の <span class="btn">仕訳作成</span> を押します。</li>
+  <li>「仕訳作成 — 支払仕訳」モーダルでテンプレート「J_PAY 支払（振込）（既定）」を確認します。支払仕訳の計上日は「本日」基準なので計上日を入力できます（既定は本日）。<span class="btn">プレビュー</span> で 借方 2110 未払金 8,640（相手先 山田 花子）/ 貸方 1120 普通預金 8,640 を確認し、<span class="btn">この内容で作成</span> → 仕訳詳細で <span class="btn">確定</span> を押します。</li>
+  <li>「CSV出力」タブを開きます（図 12）。計上日（自）は当月 1 日、計上日（至）は本日が初期値です。「確定（未出力）」にチェックが入っていることを確認し、<span class="btn">対象件数を確認</span> で件数を見てから <span class="btn">CSV出力</span> を押します。「出力した確定仕訳を「出力済」にする」がオンのときは確認ダイアログが出ます。</li>
+</ol>
+<figure>
+<img src="img/17-csv-export.png" alt="CSV出力タブ。計上日の期間、対象の状態（確定／出力済）、出力済にするチェック、対象件数を確認・CSV出力ボタン">
+<figcaption>図 12: CSV出力タブ（期間・対象状態・出力済フラグの指定）</figcaption>
+</figure>
+<div class="expect"><strong>期待結果:</strong> #3 は「支払済」になります。CSV ファイル（<code>仕訳_YYYYMMDD.csv</code>。ブラウザによっては <code>journal_YYYYMMDD.csv</code>）がダウンロードされ、UTF-8（BOM 付き）・CRLF・20 列で、#3 の承認仕訳（5 行・伝票種別「承認」）と支払仕訳（2 行・伝票種別「支払」）が含まれます。出力した仕訳の状態は「出力済」になります。</div>
+
+<h3 id="ch2-7">2.7 手順 ⑤ 管理者（admin）: 承認ルートをテストし、監査ログを確認する</h3>
+<ol>
+  <li><code>admin</code> / <code>admin1234</code> でログインし、管理 &gt; 承認ルート を開きます。4 本のルートが優先度順に並びます。</li>
+  <li>「R_HIGH 高額申請」の <span class="btn">編集</span> を押します。右ペインの「テスト実行（保存前）」で 申請者「伊藤 美咲（ito）」、金額「150000」を入力し、<span class="btn">テスト実行</span> を押します（図 13）。</li>
+  <li>管理 &gt; 監査ログ を開きます（図 14）。「操作（action）」で 申請提出 / 承認 / 仕訳確定 / CSV出力 などを選んで <span class="btn">検索</span> すると、①〜④ の操作が誰によっていつ行われたかを追えます。</li>
+</ol>
+<figure>
+<img src="img/20-admin-route-edit-test.png" alt="承認ルート R_HIGH の編集画面。左にヘッダ・適用条件・ステップ表、右に定義チェック・テスト実行結果・JSON 入出力">
+<figcaption>図 13: 承認ルート編集（R_HIGH）とテスト実行結果（申請者 伊藤、金額 150,000）</figcaption>
+</figure>
+<figure>
+<img src="img/24-admin-audit.png" alt="監査ログ画面。期間・ユーザー・操作・対象種別・対象ID・キーワードの絞り込みと、日時・ユーザー・操作・対象・IP・詳細の一覧">
+<figcaption>図 14: 監査ログ（追記専用。ログイン・提出・承認・仕訳確定・CSV出力などが記録されます）</figcaption>
+</figure>
+<div class="expect"><strong>期待結果:</strong> テスト実行の結果に「採用ルート: R_HIGH 高額申請（優先度 10）」と、ステップごとの候補者 1. 部門長承認: 田中 健 → 2. 役員承認: 全員承認（2 人）: 社長 太郎、専務 次郎 → 3. 経理確認: 高橋 誠、鈴木 恵 が表示されます。監査ログには <code>REPORT_SUBMIT</code> / <code>APPROVE</code> / <code>JOURNAL_CONFIRM</code> / <code>JOURNAL_EXPORT</code> の行が残っています。</div>
+
+<h3 id="ch2-8">2.8 補足: 同一承認者の自動スキップ（#8）</h3>
+<p>takahashi が #8「事務用品」（suzuki の申請）の部門長承認を承認すると、次の「経理確認」ステップの候補者は経理ロール保持者のうち申請者本人（suzuki）を除いた高橋本人だけになります。高橋は前ステップで承認済みのため、このステップは「前ステップと同一承認者」としてスキップされ、申請はそのまま「承認済」になります（承認ルートの <code>skip_if_same_approver</code> の実演。7.4 節）。</p>
+<div class="tip">初期状態に戻したいときは、サーバを停止して <code>reset.cmd</code> を実行し、<code>start.cmd</code> で起動し直します。</div>
+</section>
+
+
+<!-- ===================================================== 3 ===================================================== -->
+<section id="ch3">
+<h2>3. 申請者の操作</h2>
+<p>申請者はすべての利用者です。ダッシュボードで「要対応」を確認し、申請を作成・提出し、差戻しに対応します。</p>
+
+<h3 id="ch3-1">3.1 ダッシュボードの「要対応」</h3>
+<p>ログイン直後のダッシュボード（図 4）の先頭に「要対応」ブロックがあり、<strong>差戻し</strong> / <strong>取下げ</strong> / <strong>下書き</strong> の件数が表示されます。件数をクリックすると、その状態で絞り込んだ申請一覧が開きます。</p>
+<ul>
+  <li>「自分の申請」カードは状態別の件数です。クリックで該当状態の一覧へ移ります。</li>
+  <li>「最近の申請」は更新日時の新しい順に最新 5 件です。承認中の申請は「現在ステップ」に止まっているステップ名が出ます。</li>
+  <li>右側の「承認待ち（自分が承認者）」は自分が承認者になっている件数です（承認者でなければ 0 件）。</li>
+  <li><span class="btn">新規申請</span> から申請作成画面へ移ります。</li>
+</ul>
+
+<h3 id="ch3-2">3.2 申請一覧</h3>
+<figure>
+<img src="img/03-reports-list.png" alt="申請一覧。状態フィルタと検索、申請番号・件名・金額・状態・現在ステップ・支払・提出日時・更新日時の表">
+<figcaption>図 15: 申請一覧（自分の申請。状態フィルタと検索）</figcaption>
+</figure>
+<ul>
+  <li>「状態」で絞り込み、「検索」に申請番号・件名・目的・申請者名の一部を入れて <span class="btn">検索</span> します。<span class="btn">クリア</span> で条件を消します。</li>
+  <li>「支払」列の「要」は立替払いの明細を含む（会社からの振込が発生する）申請です。</li>
+  <li>経理・管理者には「自分の申請 / すべての申請」の切替タブが表示されます（経理は他人の下書きを見られません）。</li>
+  <li>申請番号は初回提出時に採番されます。下書きは「未採番」と表示されます。</li>
+</ul>
+
+<h3 id="ch3-3">3.3 申請の作成</h3>
+<figure>
+<img src="img/06-report-new.png" alt="申請作成画面。件名・申請部門（表示のみ）・目的、明細グリッド 1 行、合計、保存・提出ボタン">
+<figcaption>図 16: 申請作成画面（初期状態。明細 1 行が追加済み）</figcaption>
+</figure>
+<h4>ヘッダ</h4>
+<table>
+  <thead><tr><th>項目</th><th>入力</th></tr></thead>
+  <tbody>
+    <tr><td>件名（必須）</td><td>100 文字以内。一覧やダッシュボードに表示されます</td></tr>
+    <tr><td>申請部門</td><td>表示のみ。<strong>提出時に自分の所属部門が申請部門として確定</strong>し、以後変わりません。所属部門が未設定の利用者は提出できないので、管理者に設定を依頼してください</td></tr>
+    <tr><td>目的</td><td>任意（1,000 文字以内）</td></tr>
+  </tbody>
+</table>
+<h4>明細の入力（1 領収書 = 1 明細）</h4>
+<p>明細は 1 行が 2 段で表示されます。上段が金額に関わる項目、下段が補足項目です。<span class="btn">行追加</span> で行を増やし、<span class="btn">行複製</span> で同じ内容の行を下に増やし、<span class="btn">削除</span> で行を消します。</p>
+<table>
+  <thead><tr><th>段</th><th>項目</th><th>入力と動き</th></tr></thead>
+  <tbody>
+    <tr><td>上段</td><td>日付</td><td>領収書の日付。税区分の有効期間の判定にも使います</td></tr>
+    <tr><td>上段</td><td>経費区分</td><td>選ぶと、その区分に登録された<strong>既定の税区分</strong>が自動で入ります（例: 旅費交通費 → 課税仕入10%）</td></tr>
+    <tr><td>上段</td><td>支払方法</td><td>立替払い / 法人カード / 仮払金精算。支払要否（後述）と仕訳の貸方科目が決まります</td></tr>
+    <tr><td>上段</td><td>税区分</td><td>経費区分から入った既定値を変更できます。明細日付が税区分の有効期間外だと「有効期間外（…）」の注意が出ます（提出時にエラー）</td></tr>
+    <tr><td>上段</td><td>金額（税込）</td><td>領収書の額面。1〜99,999,999 の整数</td></tr>
+    <tr><td>上段</td><td>税額</td><td>空欄のままなら<strong>自動計算</strong>されます。領収書記載の税額と異なる場合は手入力できます（後述）</td></tr>
+    <tr><td>下段</td><td>負担部門</td><td>既定は自分の所属部門。他部門負担の経費は変更します（仕訳の部門にも使えます）</td></tr>
+    <tr><td>下段</td><td>適格請求書あり</td><td>既定オン。外すと経過措置の税区分を提案します（後述）</td></tr>
+    <tr><td>下段</td><td>支払先 / 摘要</td><td>任意。仕訳の摘要や相手先に使えます（テンプレートの設定による）</td></tr>
+    <tr><td>下段</td><td>インボイス登録番号</td><td>空欄、または <code>T</code> + 13 桁の数字。CSV の 20 列目に出力されます</td></tr>
+  </tbody>
+</table>
+<p>画面下部の合計欄には 明細数 / 合計（税込）/ 消費税 / 税抜 が入力のたびに再計算されます。保存後はサーバが再計算した値で上書きされます。</p>
+
+<h4>税額の自動計算と手入力</h4>
+<p>税額は明細ごとに「税込金額 × 税率 ÷（100 + 税率）」を整数で求めます。丸め方式は管理者の設定（切り捨て = 既定 / 四捨五入）に従い、明細グリッドの右上に「税額の丸め: 切り捨て」のように表示されます。仕入税額控除割合が 100% 未満の税区分（経過措置）では、求めた税額にさらに同じ丸めで控除割合を掛けます。</p>
+<table>
+  <thead><tr><th>税込金額</th><th>税区分</th><th>計算</th><th class="num">税額（切り捨て）</th><th class="num">税額（四捨五入）</th></tr></thead>
+  <tbody>
+    <tr><td class="num">10,000</td><td>課税仕入10%（T10）</td><td>10,000 × 10 ÷ 110 = 909.09…</td><td class="num">909</td><td class="num">909</td></tr>
+    <tr><td class="num">5,000</td><td>課税仕入10%（T10）</td><td>5,000 × 10 ÷ 110 = 454.54…</td><td class="num">454</td><td class="num">455</td></tr>
+    <tr><td class="num">3,240</td><td>課税仕入8%（軽減）（T08）</td><td>3,240 × 8 ÷ 108 = 240</td><td class="num">240</td><td class="num">240</td></tr>
+    <tr><td class="num">10,000</td><td>課税仕入10%（適格なし・80%控除）（T10N80）</td><td>909 × 80 ÷ 100 = 727.2</td><td class="num">727</td><td class="num">727</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>税額欄に自動計算値と異なる値を入力すると「手入力」として保存され、欄の下に「自動計算: 909（差 +2）」のように差が表示されます。差が ±1 円を超えると警告色になりますが、保存はできます（領収書記載の税額を優先するためです）。<span class="btn">自動に戻す</span> で自動計算に戻せます。</li>
+  <li>税率 0% の税区分（非課税・不課税）では税額は 0 固定です。税額が金額を超える値は保存できません。</li>
+  <li>申請詳細の明細には手入力した行に「（税額手入力）」が付きます。</li>
+</ul>
+
+<h4>適格請求書チェックと経過措置の税区分</h4>
+<p>「適格請求書あり」を外すと、同じ税率で控除割合が 80% または 50% の税区分のうち、明細日付が有効期間内のものを自動で設定し、「適格請求書なしのため、経過措置の税区分「…」を設定しました」と通知します（デモでは 2026-09-30 までは T10N80、2026-10-01〜2029-09-30 は T10N50）。チェックを戻すと経費区分の既定税区分に戻ります。管理者が設定で「少額特例を適用する」をオンにしている場合、1 万円未満の明細では提案せず、控除 100% の税区分のままになります。</p>
+
+<h4>支払方法と支払要否</h4>
+<table>
+  <thead><tr><th>支払方法（デモ）</th><th>精算種別</th><th>意味</th><th>承認仕訳の貸方</th><th>支払仕訳</th></tr></thead>
+  <tbody>
+    <tr><td>立替払い（CASH）</td><td>REIMBURSE（立替払い・本人へ振込）</td><td>本人が立て替えたので会社から振り込む</td><td>2110 未払金（相手先 = 申請者）</td><td>必要（未払金を普通預金で消し込む）</td></tr>
+    <tr><td>法人カード（CARD）</td><td>EXTERNAL（外部決済）</td><td>会社のカードで支払済み。引落は会計ソフト側で処理</td><td>2130 未払金（法人カード）</td><td>不要</td></tr>
+    <tr><td>仮払金精算（ADV）</td><td>NONE（支払不要）</td><td>事前に受け取った仮払金を費用に振り替える</td><td>1320 仮払金</td><td>不要</td></tr>
+  </tbody>
+</table>
+<p><strong>支払要否</strong>は「立替払い（REIMBURSE）の明細が 1 件以上あれば あり」です。申請詳細の「支払要否」に「あり（立替払い 8,640 円）」のように表示されます。支払要否なしの申請は、承認仕訳の確定と同時に「支払済」になります（5.7 節）。</p>
+
+<h4>保存</h4>
+<p><span class="btn">保存</span> で下書きとして保存します（新規のときは保存後に編集画面へ切り替わります）。保存中はボタンが無効になり、多重送信されません。入力誤りはサーバが検証し、該当項目の下に赤字で表示されます。</p>
+
+<h3 id="ch3-4">3.4 承認ルートの事前確認と提出</h3>
+<p><span class="btn">提出</span> を押すと、まず保存してから「承認ルートの確認（提出）」モーダルが開きます。ここで次を確認できます。</p>
+<ul>
+  <li><strong>承認ルート</strong>: 採用されるルート名（例: 標準（R_STD））。条件に一致するルートが無く既定ルートが使われる場合は「既定ルート」バッジが付きます。</li>
+  <li><strong>ステップ表</strong>: 順 / ステップ名（全員承認なら「全員承認」バッジ）/ 承認者（予定）。スキップ予定のステップは「スキップ予定（理由）」、承認者がいないステップは「承認者なし（提出エラー）」と表示されます。委任先は「（代理人）」、無効ユーザーは「（無効）」付きです。</li>
+  <li><strong>コメント</strong>（任意、1,000 文字以内）: 履歴に記録され、承認者に表示されます。</li>
+</ul>
+<p>問題なければ <span class="btn">提出</span> を押します。提出できない場合（下表）はモーダルに「提出できません」と理由が表示され、提出ボタンが無効になります。</p>
+<table>
+  <thead><tr><th>表示</th><th>意味</th><th>対処</th></tr></thead>
+  <tbody>
+    <tr><td>所属部門が設定されていないため提出できません</td><td>自分の所属部門が未設定（NO_DEPARTMENT）</td><td>管理者に所属部門の設定を依頼します</td></tr>
+    <tr><td>適用できる承認ルートがありません</td><td>条件に一致する有効ルートも既定ルートも無い（NO_ROUTE）</td><td>管理者に承認ルートの確認を依頼します</td></tr>
+    <tr><td>承認者が設定されていません（ステップ: …）。管理者に連絡してください</td><td>候補者 0 人で「提出エラー」設定のステップがある（NO_APPROVER）</td><td>管理者に部門長やロール保持者の設定を依頼します</td></tr>
+    <tr><td>「（無効）」の項目がある / 有効期間外</td><td>無効化された経費区分・支払方法・税区分・部門、または明細日付が税区分の期間外</td><td>編集画面で該当項目を変更してから提出します</td></tr>
+  </tbody>
+</table>
+<p>提出すると申請番号（<code>EXP-{年度}-{5 桁}</code>）が採番され、状態が「承認中」になります。すべてのステップがスキップされる場合は提出と同時に「承認済」になります（履歴「自動承認」）。</p>
+
+<h3 id="ch3-5">3.5 取下げ</h3>
+<p>承認中の申請は、申請詳細の <span class="btn">取下げ</span> で承認の途中でも引き戻せます。コメント（任意）を入力して <span class="btn">取下げ</span> を押すと状態が「取下げ」になり、未処理の承認タスクは取消されます。取り下げた申請は内容を修正して再提出するか、取消できます。</p>
+
+<h3 id="ch3-6">3.6 差戻しへの対応と再提出</h3>
+<p>承認者が差戻すと状態が「差戻し」になり、ダッシュボードの「要対応」に計上されます。申請詳細（図 5）と編集画面（図 6）の上部に<strong>差戻しバナー</strong>が表示され、差戻したステップ名・承認者・日時・コメントを確認できます。</p>
+<ol>
+  <li><span class="btn">編集</span> で内容を修正し、<span class="btn">保存</span> します。</li>
+  <li>「再提出」カードの「再提出コメント（任意）」に修正内容を書き、<span class="btn">再提出</span> を押します（申請詳細の <span class="btn">再提出</span> からも同じ流れです）。</li>
+  <li>承認ルートの確認モーダルで承認者を確認し、<span class="btn">再提出</span> を押します。</li>
+</ol>
+<div class="note">再提出は提出回数（round）が +1 され、承認ルートを<strong>選び直して常にステップ 1 から</strong>始まります。前回の承認は引き継ぎません。前回の承認結果はステッパーの「第 1 回」として折り畳み表示され、履歴には差戻し理由と再提出コメントが並んで残ります。承認者の一覧では「再提出（第 2 回）」バッジが付きます。</div>
+
+<h3 id="ch3-7">3.7 取消</h3>
+<p>差戻し・取下げ状態の申請を再提出しない場合は、申請詳細の <span class="btn">取消</span> で終了させます。取り消した申請は再提出できません（複製は可能です）。申請番号はそのまま保持され、欠番は作りません。下書き（未提出）は <span class="btn">削除</span> で物理削除できます。</p>
+
+<h3 id="ch3-8">3.8 複製</h3>
+<p>申請詳細の <span class="btn">複製</span> は、どの状態の申請からでもヘッダと明細をコピーした新しい下書きを作ります（トースト「複製しました。新しい下書きを開きます」）。却下された申請を直して再申請するときに使います。元が却下のときは目的欄の末尾に「（再申請元: 元の申請番号）」が自動で付き、新しい申請の履歴に「複製」（複製元の番号）が残ります。無効化された経費区分などを含む場合は警告が出るので、提出前に変更してください。</p>
+
+<h3 id="ch3-9">3.9 申請の状態</h3>
+<figure>
+<svg viewBox="0 0 1000 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="申請の状態遷移" font-family='system-ui,"Yu Gothic UI",Meiryo,sans-serif' font-size="12">
+  <defs>
+    <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f5fa8"/></marker>
+    <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c77700"/></marker>
+    <marker id="b3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="440" fill="#fff"/>
+  <!-- row 1 nodes -->
+  <rect x="30" y="50" width="130" height="44" rx="8" fill="#e3edf9" stroke="#1f5fa8" stroke-width="2"/><text x="95" y="77" text-anchor="middle" font-size="14" font-weight="bold">下書き</text>
+  <rect x="230" y="50" width="130" height="44" rx="8" fill="#e3edf9" stroke="#1f5fa8" stroke-width="2"/><text x="295" y="77" text-anchor="middle" font-size="14" font-weight="bold">承認中</text>
+  <rect x="430" y="50" width="130" height="44" rx="8" fill="#e6f3e7" stroke="#2e7d32" stroke-width="2"/><text x="495" y="77" text-anchor="middle" font-size="14" font-weight="bold">承認済</text>
+  <rect x="630" y="50" width="130" height="44" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/><text x="695" y="77" text-anchor="middle" font-size="14" font-weight="bold">仕訳済</text>
+  <rect x="840" y="50" width="130" height="44" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/><text x="905" y="77" text-anchor="middle" font-size="14" font-weight="bold">支払済</text>
+  <!-- forward arrows -->
+  <line x1="160" y1="72" x2="228" y2="72" stroke="#1f5fa8" stroke-width="2" marker-end="url(#b1)"/><text x="194" y="44" text-anchor="middle">提出</text>
+  <line x1="360" y1="72" x2="428" y2="72" stroke="#1f5fa8" stroke-width="2" marker-end="url(#b1)"/><text x="394" y="44" text-anchor="middle">全ステップ承認</text>
+  <line x1="560" y1="72" x2="628" y2="72" stroke="#1f5fa8" stroke-width="2" marker-end="url(#b1)"/><text x="594" y="44" text-anchor="middle">承認仕訳 確定</text>
+  <line x1="760" y1="72" x2="838" y2="72" stroke="#1f5fa8" stroke-width="2" marker-end="url(#b1)"/><text x="799" y="44" text-anchor="middle">支払仕訳 確定</text>
+  <!-- auto paid -->
+  <path d="M495,94 L495,130 L905,130 L905,96" fill="none" stroke="#1f5fa8" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#b1)"/>
+  <text x="700" y="124" text-anchor="middle">支払要否なし: 承認仕訳の確定と同時に支払済</text>
+  <!-- rollback arrows -->
+  <path d="M660,50 L660,26 L530,26 L530,48" fill="none" stroke="#c77700" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#b2)"/>
+  <text x="595" y="20" text-anchor="middle">確定取消 / 反対仕訳</text>
+  <path d="M870,50 L870,26 L730,26 L730,48" fill="none" stroke="#c77700" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#b2)"/>
+  <text x="800" y="20" text-anchor="middle">確定取消 / 反対仕訳</text>
+  <!-- row 2 nodes -->
+  <rect x="110" y="200" width="130" height="44" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/><text x="175" y="227" text-anchor="middle" font-size="14" font-weight="bold">差戻し</text>
+  <rect x="330" y="200" width="130" height="44" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/><text x="395" y="227" text-anchor="middle" font-size="14" font-weight="bold">取下げ</text>
+  <rect x="560" y="200" width="130" height="44" rx="8" fill="#f1f1f1" stroke="#6b7280" stroke-width="2"/><text x="625" y="227" text-anchor="middle" font-size="14" font-weight="bold">却下</text>
+  <rect x="220" y="330" width="130" height="44" rx="8" fill="#f1f1f1" stroke="#6b7280" stroke-width="2"/><text x="285" y="357" text-anchor="middle" font-size="14" font-weight="bold">取消</text>
+  <!-- pending -> returned / withdrawn / rejected -->
+  <line x1="265" y1="94" x2="200" y2="198" stroke="#c77700" stroke-width="2" marker-end="url(#b2)"/><text x="196" y="150" text-anchor="end">差戻し（承認者）</text>
+  <line x1="320" y1="94" x2="380" y2="198" stroke="#c77700" stroke-width="2" marker-end="url(#b2)"/><text x="372" y="150" text-anchor="start">取下げ（申請者）</text>
+  <line x1="345" y1="94" x2="600" y2="198" stroke="#6b7280" stroke-width="2" marker-end="url(#b3)"/><text x="560" y="150" text-anchor="start">却下（承認者）</text>
+  <!-- resubmit -->
+  <path d="M175,200 L175,160 L245,160 L245,96" fill="none" stroke="#1f5fa8" stroke-width="2" marker-end="url(#b1)"/>
+  <text x="120" y="182" text-anchor="start">再提出（round+1、ステップ 1 から）</text>
+  <path d="M395,200 L395,170 L300,170 L300,96" fill="none" stroke="#1f5fa8" stroke-width="2" marker-end="url(#b1)"/>
+  <!-- cancel -->
+  <line x1="200" y1="244" x2="262" y2="328" stroke="#6b7280" stroke-width="2" marker-end="url(#b3)"/>
+  <line x1="370" y1="244" x2="310" y2="328" stroke="#6b7280" stroke-width="2" marker-end="url(#b3)"/>
+  <text x="285" y="300" text-anchor="middle">取消（申請者）</text>
+  <!-- notes -->
+  <text x="560" y="300" text-anchor="start" fill="#4b5563">・却下は終了状態です。複製して新しい下書きから再申請します</text>
+  <text x="560" y="322" text-anchor="start" fill="#4b5563">・取消は差戻し・取下げからのみ。終了状態です</text>
+  <text x="560" y="344" text-anchor="start" fill="#4b5563">・複製はどの状態からでもできます（新しい下書きを作成）</text>
+  <text x="560" y="366" text-anchor="start" fill="#4b5563">・状態を変える操作はすべて履歴（タイムライン）に残ります</text>
+  <!-- legend -->
+  <line x1="30" y1="410" x2="70" y2="410" stroke="#1f5fa8" stroke-width="2" marker-end="url(#b1)"/><text x="78" y="414">前進（申請者の提出・承認・仕訳確定）</text>
+  <line x1="330" y1="410" x2="370" y2="410" stroke="#c77700" stroke-width="2" marker-end="url(#b2)"/><text x="378" y="414">戻り・巻き戻し</text>
+  <line x1="530" y1="410" x2="570" y2="410" stroke="#6b7280" stroke-width="2" marker-end="url(#b3)"/><text x="578" y="414">終了状態へ</text>
+  <line x1="700" y1="410" x2="740" y2="410" stroke="#1f5fa8" stroke-width="2" stroke-dasharray="6 4"/><text x="748" y="414">同一操作で自動的に遷移</text>
+</svg>
+<figcaption>図 17: 申請の状態遷移</figcaption>
+</figure>
+<table>
+  <thead><tr><th>状態</th><th>意味</th><th>申請者ができること</th></tr></thead>
+  <tbody>
+    <tr><td>下書き</td><td>未提出。申請番号は未採番</td><td>編集・提出・削除・複製</td></tr>
+    <tr><td>承認中</td><td>承認ルートのいずれかのステップで承認待ち（承認者画面のタブ名は「承認待ち」）</td><td>取下げ・複製</td></tr>
+    <tr><td>差戻し</td><td>承認者が差戻した。修正待ち</td><td>編集・再提出・取消・複製</td></tr>
+    <tr><td>取下げ</td><td>申請者が引き戻した</td><td>編集・再提出・取消・複製</td></tr>
+    <tr><td>却下</td><td>承認者が却下した（終了）</td><td>複製（再申請）</td></tr>
+    <tr><td>取消</td><td>申請者が取り消した（終了）</td><td>複製</td></tr>
+    <tr><td>承認済</td><td>全ステップの承認が完了。経理の仕訳待ち</td><td>複製</td></tr>
+    <tr><td>仕訳済</td><td>承認仕訳が確定した。支払要否ありなら支払待ち</td><td>複製</td></tr>
+    <tr><td>支払済</td><td>支払仕訳が確定した（支払要否なしは承認仕訳の確定と同時）</td><td>複製</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch3-10">3.10 申請詳細の見方（ステッパー・履歴）</h3>
+<figure>
+<img src="img/07-report-detail-all-mode.png" alt="承認中の申請詳細。ステッパーは部門長承認 済（田中 健）、役員承認 現在 全員承認 済 1/2（社長 太郎 済、専務 次郎）、経理確認 待ち">
+<figcaption>図 18: 申請詳細（#4「検証機材購入」。役員承認ステップが全員承認 ALL で 1/2 の状態）</figcaption>
+</figure>
+<h4>承認ステップ（ステッパー）</h4>
+<table>
+  <thead><tr><th>表示</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td>済（緑のチェック）</td><td>承認済みのステップ。処理者と日時、コメントが表示されます</td></tr>
+    <tr><td>現在（青の番号）</td><td>いま承認待ちのステップ。候補者名が表示されます</td></tr>
+    <tr><td>待ち（灰の番号）</td><td>この先のステップ。候補者は提出時に確定した予定者です</td></tr>
+    <tr><td>スキップ（破線）</td><td>飛ばされたステップ。理由（金額基準未満 / 申請者本人のため / 候補者なし / 前ステップと同一承認者）が表示されます</td></tr>
+    <tr><td>差戻し（橙の !）/ 却下（赤の !）</td><td>そのステップで差戻し・却下された。コメントが表示されます</td></tr>
+    <tr><td>取消（×）</td><td>差戻し・却下・取下げにより実行されなかったステップ</td></tr>
+    <tr><td>全員承認 済 n/m</td><td>ALL モードのステップ。m は有効な候補者（委任先を除く）の人数、n は承認済みの人数。承認済みの人には ✓ が付きます</td></tr>
+    <tr><td>候補者名の表示</td><td>無効化されたユーザーは打消し線、委任先は「（代理人）」。代理承認は「佐藤 一郎（代理: 管理者）」のように被代理者（代理: 実際に操作した人）で表示されます</td></tr>
+    <tr><td>第 n 回</td><td>再提出した申請は最新の回を展開し、前の回は折り畳んで表示します</td></tr>
+  </tbody>
+</table>
+<h4>履歴（タイムライン）</h4>
+<p>提出 / 再提出 / 承認 / 却下 / 差戻し / 取下げ / 取消 / スキップ / 自動承認 / 複製 / 仕訳確定 / 支払仕訳確定 / 支払不要 / 仕訳確定取消 / 反対仕訳 が時系列で並びます。差戻しの理由と再提出コメントが上下に並ぶので、やり取りを追えます。提出・再提出の行には採用された承認ルートのコードが表示されます。</p>
+<h4>申請情報・仕訳・ルート定義</h4>
+<ul>
+  <li>右側の「申請情報」には申請番号・状態（現在ステップ）・申請者・申請部門・合計（税込）・消費税・税抜・支払要否・承認ルート・提出回数・各日時が表示されます。</li>
+  <li>承認済以降は「仕訳」カードに承認仕訳・支払仕訳の状態と仕訳番号（下書きは「(下書き #id)」）が表示されます。経理には仕訳詳細への「開く」リンクが出ます。</li>
+  <li>「提出時の承認ルート定義（…）を表示」を開くと、提出時点のルート定義（スナップショット）を確認できます。後から管理者がルートを変更しても進行中の申請には影響しません。</li>
+</ul>
+<div class="note"><strong>幅の狭い画面について:</strong> 明細グリッドは 1,280px 幅で横スクロールなしに収まるように設計しています。それより狭い幅（目安 1,024px 未満）では明細部分が表内で横スクロールになります。</div>
+</section>
+
+
+<!-- ===================================================== 4 ===================================================== -->
+<section id="ch4">
+<h2>4. 承認者の操作</h2>
+<p>承認者は特定のロールではなく、承認ルートのステップで候補者になった利用者です（部門長、指定ユーザー、指定ロールの保持者、委任先）。自分が候補者になっている申請は、メニュー「承認」の「承認待ち」タブとダッシュボードの「承認待ち（自分が承認者）」に表示されます。</p>
+
+<h3 id="ch4-1">4.1 承認待ち一覧の見方</h3>
+<p>承認待ち（図 7）は提出の古い順に並びます。表示される項目は次のとおりです。</p>
+<table>
+  <thead><tr><th>列</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>申請番号</td><td>申請番号。再提出（2 回目以降）の申請には「再提出（第 n 回）」バッジが付きます。前回の差戻し理由は詳細の履歴で確認できます</td></tr>
+    <tr><td>件名 / 申請者 / 部門</td><td>件名と、申請者名・申請部門</td></tr>
+    <tr><td>金額（税込）</td><td>申請の合計（税込）。承認ルートの金額条件はこの値で判定されています</td></tr>
+    <tr><td>ステップ</td><td>ステップ名と位置 <code>(seq/total)</code>。例「部門長承認 (1/2)」は 2 段のうち 1 段目。全員承認（ALL）のステップは「全員承認 済 n/m」の進捗バッジが付きます。委任により候補になっている場合は「委任により候補（代理人）」と表示されます</td></tr>
+    <tr><td>提出日時 / 経過</td><td>提出日時と経過日数。3 日以上は強調表示されます</td></tr>
+    <tr><td>操作</td><td><span class="btn">開く</span>（詳細へ）/ <span class="btn">承認</span> / <span class="btn">却下</span> / <span class="btn">差戻し</span></td></tr>
+  </tbody>
+</table>
+<p class="small">承認待ちタブの件数はタブ名の横に表示されます。1 件も無いときは「現在、承認待ちの申請はありません」と表示されます。</p>
+
+<h3 id="ch4-2">4.2 承認・却下・差戻し</h3>
+<p>一覧の操作ボタンを押すと、件名・申請者・金額・ステップを確認するモーダル（図 8）が開き、コメントを入力できます。</p>
+<table>
+  <thead><tr><th>操作</th><th>コメント</th><th>結果</th></tr></thead>
+  <tbody>
+    <tr><td><span class="btn">承認</span></td><td>任意</td><td>ANY のステップならタスクが承認済になり次のステップへ進みます。ALL のステップなら自分の承認が記録され、有効な候補者全員が承認した時点で次へ進みます。最終ステップが完了すると申請は「承認済」になります</td></tr>
+    <tr><td><span class="btn">却下</span></td><td><strong>必須</strong></td><td>申請は「却下」（終了）になります。申請者は複製して再申請できます。コメント入力のダイアログ（<span class="btn">却下</span> / <span class="btn">キャンセル</span>）で確定します</td></tr>
+    <tr><td><span class="btn">差戻し</span></td><td><strong>必須</strong></td><td>申請は「差戻し」になり、申請者が修正して再提出できます（再提出はステップ 1 から）。コメント入力のダイアログ（<span class="btn">差戻し</span> / <span class="btn">キャンセル</span>）で確定します</td></tr>
+  </tbody>
+</table>
+<p>操作後のトーストには進み先が添えられます: 「承認しました（次のステップ: 経理確認）」「承認しました（全員承認の完了待ちです）」「承認しました（すべてのステップが完了し、申請は承認済になりました）」。</p>
+<div class="note">同じタスクを別のタブで先に処理していた場合や、申請者が取り下げた直後などは「他の操作で更新されています。再読込してください」と表示されます。一覧を再読込すると最新の状態になります。</div>
+
+<h3 id="ch4-3">4.3 申請詳細からの操作</h3>
+<figure>
+<img src="img/10-approver-detail.png" alt="承認者から見た申請詳細。上部に承認操作パネル（コメント欄、承認・却下・差戻しボタン）、明細、ステッパー、履歴、申請情報">
+<figcaption>図 19: 承認者から見た申請詳細（承認操作パネル付き）</figcaption>
+</figure>
+<p>一覧の <span class="btn">開く</span> または行クリックで開いた申請詳細には、上部に「承認操作（ステップ名）」パネルが表示されます。明細の内容・ステッパー・履歴（前回の差戻し理由や再提出コメント）・申請情報を確認してから、コメントを入力して <span class="btn">承認</span> / <span class="btn">却下</span> / <span class="btn">差戻し</span> を押します。却下・差戻しではコメントが必須です（「却下・差戻しの場合はコメントが必須です」）。処理後は承認画面へ戻ります。</p>
+<ul>
+  <li>ALL のステップでは「全員承認: 済 n/m」がパネルに表示されます。</li>
+  <li>既に処理済みのタスクや、自分が候補者でないタスクを開くと、パネルにはその旨だけが表示され操作できません。</li>
+  <li>承認者は、候補者になった申請をその後も詳細で閲覧できます（処理済タブからも開けます）。</li>
+</ul>
+
+<h3 id="ch4-4">4.4 処理済タブ</h3>
+<p>「処理済」タブには、自分が行った承認・却下・差戻しが新しい順に並びます。処理日時 / 処理（承認・却下・差戻し。代理の場合は「代理: 被代理者名」）/ 申請番号（再提出は「第 n 回」バッジ）/ 件名 / 申請者・部門 / 金額 / ステップ / 申請の現在状態 / コメント を確認できます。行をクリックすると申請詳細が開きます。</p>
+
+<h3 id="ch4-5">4.5 委任されているとき（代理人として承認する）</h3>
+<p>管理者が他の利用者の「承認の委任先」にあなたを設定し、委任期間中に提出された申請では、あなたも候補者に加わります（委任元本人も候補に残ります）。承認待ち一覧のステップ欄に「委任により候補（代理人）」と表示され、通常どおり承認・却下・差戻しができます。</p>
+<ul>
+  <li>あなたが処理すると、委任元の候補者行にも処理が記録され、履歴には「委任元（代理: あなた）」と表示されます。</li>
+  <li>委任元が先に自分で処理した場合、そのタスクは一覧から消えます（操作すると「委任元が既に処理済みです」になります）。</li>
+  <li>委任は<strong>提出時点</strong>の設定で候補者に固定されます。提出後に委任を設定・変更・解除しても、既に承認中の申請には反映されません。</li>
+  <li>自分自身の申請に対しては、委任先であっても承認権はありません。</li>
+</ul>
+
+<h3 id="ch4-6">4.6 自分が申請者のとき</h3>
+<p>自分が部門長やロール保持者として候補になるステップでも、自分の申請に対しては原則として候補から除外されます（ステップの設定「本人が候補のとき」による。既定は除外）。部門長承認では上位部門の部門長へ引き上げられる（ESCALATE）設定が一般的です。詳細はステッパーのスキップ理由「申請者本人のため」や、上位部門長が候補になっていることで確認できます。</p>
+</section>
+
+
+<!-- ===================================================== 5 ===================================================== -->
+<section id="ch5">
+<h2>5. 経理の操作</h2>
+<p>経理（ACCOUNTING ロール）は、承認済の申請から仕訳を作成・確定し、CSV を出力します。仕訳の内容は仕訳テンプレート（8 章）で決まり、下書きの段階で行を編集できます。</p>
+
+<h3 id="ch5-1">5.1 経理のダッシュボード</h3>
+<figure>
+<img src="img/11-dashboard-accounting.png" alt="経理のダッシュボード。右側に承認待ち 1、仕訳待ち（承認済）2、支払待ち（仕訳済・要支払）1、未確定仕訳（下書き）1 のカード">
+<figcaption>図 20: 経理（takahashi）のダッシュボード（仕訳待ち・支払待ち・未確定仕訳のカード）</figcaption>
+</figure>
+<p>経理ロールを持つ利用者のダッシュボードには「経理」欄が追加され、<strong>仕訳待ち（承認済）</strong> / <strong>支払待ち（仕訳済・要支払）</strong> / <strong>未確定仕訳（下書き）</strong> の件数が表示されます。各カードから経理画面の該当タブへ移動できます。</p>
+
+<h3 id="ch5-2">5.2 仕訳待ち / 支払待ち</h3>
+<p>経理画面（図 9）には 4 つのタブがあります。</p>
+<table>
+  <thead><tr><th>タブ</th><th>表示される申請・仕訳</th><th>主な操作</th></tr></thead>
+  <tbody>
+    <tr><td>仕訳待ち</td><td>状態が「承認済」の申請。承認仕訳（APPROVAL）を作る対象</td><td><span class="btn">仕訳作成</span> / <span class="btn">申請を開く</span> / 下書きがあれば <span class="btn">下書きを開く</span></td></tr>
+    <tr><td>支払待ち</td><td>状態が「仕訳済」で支払要否ありの申請。支払仕訳（PAYMENT）を作る対象</td><td>同上</td></tr>
+    <tr><td>仕訳一覧</td><td>すべての仕訳（状態・種別・計上日・検索で絞り込み）</td><td>行クリックで仕訳詳細へ</td></tr>
+    <tr><td>CSV出力</td><td>期間と状態を指定して CSV を出力</td><td><span class="btn">対象件数を確認</span> / <span class="btn">CSV出力</span></td></tr>
+  </tbody>
+</table>
+<p>仕訳待ち・支払待ちの各行には、申請番号 / 件名 / 申請者・部門 / 状態 / 金額（税込）/ 支払要否（「要支払」と立替額、または「支払不要」）/ 承認日（支払待ちは 支払額（立替）と仕訳日）/ 経過日数 / 下書き の有無が表示されます。既に下書きがある申請には「下書きあり」バッジと「#id を開く」リンクが出ます。</p>
+
+<h3 id="ch5-3">5.3 仕訳作成モーダル</h3>
+<p><span class="btn">仕訳作成</span> を押すと「仕訳作成 — 承認仕訳」（支払待ちでは「— 支払仕訳」）モーダル（図 10）が開きます。</p>
+<ol>
+  <li>上部に申請の要約（申請番号・件名・申請者・金額・支払要否・仕訳種別）が表示されます。</li>
+  <li><strong>仕訳テンプレート</strong>: 仕訳種別（承認仕訳 / 支払仕訳）に合う有効なテンプレートだけが選べます。既定のテンプレート（「（既定）」付き）が初期選択されます。選ぶと「税抜経理 / 計上日: 承認日（テンプレートの基準で自動決定。入力不可）」のように基準が表示されます。</li>
+  <li><strong>計上日</strong>: テンプレートの計上日基準が「本日（生成時に指定）」のときだけ入力できます（支払仕訳は常に本日基準）。それ以外（承認日 / 提出日 / 明細日付の最大）は自動で決まります。</li>
+  <li><span class="btn">プレビュー</span> を押すと、生成される仕訳行（行 / 貸借 / 科目 / 部門 / 相手先 / 税区分 / 税計算 / 税額 / 借方 / 貸方 / 摘要）と、借方合計 / 貸方合計 / 差額（借方 − 貸方）が表示されます。差額が 0 なら「0（一致）」と緑で表示されます。</li>
+  <li><span class="btn">この内容で作成</span> で下書き仕訳が保存され、仕訳詳細画面へ移ります（トースト「仕訳（下書き #n）を作成しました。内容を確認して確定してください」）。</li>
+</ol>
+<p>プレビューや作成でエラーになる場合は、モーダル内に理由が表示されます。</p>
+<table>
+  <thead><tr><th>表示</th><th>意味と対処</th></tr></thead>
+  <tbody>
+    <tr><td>貸借が一致しません</td><td>テンプレートの行ルールの組合せで借方と貸方が合わない状態です。差額・ヒント・科目 × 税区分別の内訳・生成された行が表示されます（8.5 節）。管理者にテンプレートの見直しを依頼するか、別のテンプレートを選びます</td></tr>
+    <tr><td>対象となる明細がありません</td><td>行ルールのフィルタに該当する明細が 1 件も無い状態です（例: 立替払いの明細が無い申請に支払仕訳テンプレートを当てた）。別のテンプレートを選びます</td></tr>
+    <tr><td>仮払消費税科目が未設定です</td><td>税区分に仮払消費税科目が設定されていません。管理者に 管理 &gt; 税区分 での設定を依頼します</td></tr>
+    <tr><td>下書きの仕訳があります</td><td>同じ申請に未確定の下書きが既にあります。<span class="btn">下書きを開く</span> で開くか、不要なら破棄してから作り直します。有効な仕訳（下書き・確定・出力済）は申請と仕訳種別ごとに 1 件だけ持てます</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch5-4">5.4 下書き仕訳の行編集と確定</h3>
+<p>仕訳詳細（図 11）の見出しには仕訳番号（下書きは「(下書き #id)」）と状態、仕訳種別が表示され、状態に応じた操作ボタンが並びます。下書きでは <span class="btn">保存</span> / <span class="btn">確定</span> / <span class="btn">破棄</span> が使えます。</p>
+<table>
+  <thead><tr><th>編集できる項目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>計上日 / 摘要（伝票）</td><td>「伝票（下書き）」カードで編集します</td></tr>
+    <tr><td>貸借</td><td>借方 / 貸方の切替</td></tr>
+    <tr><td>科目</td><td>有効な勘定科目から選択</td></tr>
+    <tr><td>部門</td><td>有効な部門から選択（なしも可）</td></tr>
+    <tr><td>相手先</td><td>ユーザーを選ぶと氏名が相手先名に転記されます。自由入力も可能です</td></tr>
+    <tr><td>税区分 / 税計算 / 税額</td><td>税区分を選ぶと税計算区分（別記 / 内税 / 対象外）と税額を入力できます。税区分なしのときは対象外・税額 0 になります</td></tr>
+    <tr><td>金額 / 摘要（行）</td><td>1 円以上の整数と行の摘要</td></tr>
+    <tr><td>行の追加 / 削除</td><td><span class="btn">行を追加（借方）</span> / <span class="btn">行を追加（貸方）</span> / 各行の <span class="btn">削除</span>。1 伝票は 1,000 行までです</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>編集中は下部の 借方合計 / 貸方合計 / 差額 がリアルタイムに更新されます。差額が 0 でない間は <span class="btn">確定</span> が押せません（「借方合計と貸方合計が一致し、行が 1 行以上あるときに確定できます」）。貸借が合わない状態でも <span class="btn">保存</span> はできます。</li>
+  <li><span class="btn">確定</span> を押すと確認ダイアログが出ます。未保存の変更があれば「保存して確定」になります。確定すると仕訳番号（<code>JE-{年度}-{5 桁}</code>）が採番され、状態は「確定」、申請は 承認仕訳なら「仕訳済」、支払仕訳なら「支払済」になります。</li>
+  <li>別のテンプレートで作り直すときは <span class="btn">破棄</span> で下書きを削除してから、仕訳待ち／支払待ちで <span class="btn">仕訳作成</span> をやり直します。</li>
+  <li>科目・部門・税区分の名称は保存時にサーバが確定して仕訳行に記録（スナップショット）します。後でマスタの名称を変えても伝票の表示は変わりません。</li>
+</ul>
+
+<h3 id="ch5-5">5.5 確定済の仕訳</h3>
+<figure>
+<img src="img/15-journal-confirmed.png" alt="確定済の仕訳詳細 JE-2026-00001。伝票と申請の情報、仕訳行 3 行（旅費交通費 27,273 / 仮払消費税 2,727 / 仮払金 30,000）、確定取消ボタン">
+<figcaption>図 21: 仕訳詳細（確定済。JE-2026-00001 は仮払金精算の承認仕訳で、申請は支払済）</figcaption>
+</figure>
+<p>確定した仕訳は表示のみになり、<span class="btn">確定取消</span>（CSV 未出力のとき）または <span class="btn">反対仕訳</span>（CSV 出力済のとき）だけが使えます（5.10 節）。「伝票」カードには作成・確定・CSV出力・確定取消の担当者と日時、「申請」カードには申請番号（リンク）・申請状態・支払要否が表示されます。</p>
+
+<h3 id="ch5-6">5.6 支払仕訳</h3>
+<p>承認仕訳を確定した申請のうち支払要否ありのものは「支払待ち」タブに移ります。<span class="btn">仕訳作成</span> → 支払仕訳のテンプレート（既定 <code>J_PAY</code> 支払（振込））を選び、計上日（振込日）を入力して <span class="btn">プレビュー</span> → <span class="btn">この内容で作成</span> → <span class="btn">確定</span> の順に進めます。<code>J_PAY</code> は立替払いの明細分だけを対象に「借方 未払金（相手先 = 申請者）/ 貸方 普通預金」を作ります。確定すると申請は「支払済」になります。</p>
+<p class="small">支払仕訳は申請ごとに 1 伝票です。複数申請をまとめて振り込む「まとめ払い」や振込データの出力は範囲外です（9 章）。</p>
+
+<h3 id="ch5-7">5.7 支払不要の申請（AUTO_PAID）</h3>
+<p>立替払いの明細が 1 件も無い申請（法人カードのみ、仮払金精算のみ）は会社から申請者への支払が発生しません。この場合、承認仕訳を確定すると<strong>同時に</strong>申請は「仕訳済」を経て「支払済」になり、履歴に「支払不要（立替払いの明細なし）」が残ります（トースト「確定しました（JE-…）。立替払いの明細が無いため、申請は支払済になりました」）。支払待ちタブには表示されません。デモの #10「出張仮払精算」（図 21）がこの例です。</p>
+
+<h3 id="ch5-8">5.8 仕訳一覧</h3>
+<figure>
+<img src="img/16-journal-list.png" alt="経理画面の仕訳一覧タブ。状態・種別・計上日（自・至）・検索のフィルタと、仕訳番号・計上日・伝票種別・状態・申請番号・件名・申請者・金額（借方合計）・行数・テンプレート・摘要の一覧（下書き #3、JE-2026-00002、JE-2026-00001 の 3 件）">
+<figcaption>図 22: 経理画面「仕訳一覧」タブ（初期状態の 3 件。下書き #3 は未採番、JE-2026-00001 / 00002 は確定済）</figcaption>
+</figure>
+<p>「仕訳一覧」タブでは、状態（下書き / 確定 / 出力済 / 取消 / 反対仕訳済）、種別（承認仕訳 / 支払仕訳）、計上日の期間、検索（仕訳番号 / 申請番号 / 件名 / 摘要 / 申請者）で絞り込めます。列は 仕訳番号 / 計上日 / 伝票種別（承認 / 支払 / 反対仕訳）/ 状態 / 申請番号 / 件名 / 申請者 / 金額（借方合計。貸借不一致の下書きには「不一致」表示）/ 行数 / テンプレート / 摘要 です。行をクリックすると仕訳詳細が開きます。ダッシュボードの「未確定仕訳（下書き）」カードは、このタブを状態「下書き」で開きます。</p>
+
+<h3 id="ch5-9">5.9 CSV 出力</h3>
+<p>「CSV出力」タブ（図 12）で 計上日（自）〜（至）と対象の状態を指定して出力します。</p>
+<ul>
+  <li><strong>対象の状態</strong>: 「確定（未出力）」（既定オン）と「出力済（再出力）」。少なくとも 1 つを選びます。下書き・取消・反対仕訳済は出力されません。反対仕訳（確定済の新仕訳）は通常行として出力されます。</li>
+  <li><strong>出力した確定仕訳を「出力済」にする</strong>（既定オン）: オンのとき、対象の「確定」仕訳は出力と同時に「出力済」になり、以後の訂正は反対仕訳で行います。オフなら状態は変わりません。</li>
+  <li><span class="btn">対象件数を確認</span> で件数を表示できます。<span class="btn">CSV出力</span> を押すと、0 件のときや出力済に変える場合は確認ダイアログが出ます。</li>
+  <li>ファイルは <code>仕訳_YYYYMMDD.csv</code>（ブラウザによっては <code>journal_YYYYMMDD.csv</code>）としてダウンロードされます。文字コードは UTF-8（BOM 付き）、改行は CRLF、末尾も CRLF、0 件でもヘッダ行が出力されます。</li>
+  <li>出力は監査ログ（CSV出力）に件数・期間とともに記録されます。</li>
+</ul>
+<h4>CSV の 20 列</h4>
+<table>
+  <thead><tr><th class="c">#</th><th>列名</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td>仕訳番号</td><td><code>JE-2026-00003</code> の形式。同じ伝票の行は同じ番号です</td></tr>
+    <tr><td class="c">2</td><td>伝票日付</td><td>計上日（<code>YYYY-MM-DD</code>）</td></tr>
+    <tr><td class="c">3</td><td>行No</td><td>伝票内の行番号（整数、引用符なし）</td></tr>
+    <tr><td class="c">4</td><td>貸借</td><td>「借方」または「貸方」</td></tr>
+    <tr><td class="c">5</td><td>科目コード</td><td>勘定科目コード（例 6110）</td></tr>
+    <tr><td class="c">6</td><td>科目名</td><td>確定時点の科目名（スナップショット）</td></tr>
+    <tr><td class="c">7</td><td>補助科目コード</td><td>常に空欄（会計ソフト側で使う場合の予約列）</td></tr>
+    <tr><td class="c">8</td><td>部門コード</td><td>行の部門コード（空可）</td></tr>
+    <tr><td class="c">9</td><td>部門名</td><td>行の部門名（空可）</td></tr>
+    <tr><td class="c">10</td><td>取引先</td><td>相手先名（申請者名や明細の支払先。空可）</td></tr>
+    <tr><td class="c">11</td><td>税区分コード</td><td>行の税区分コード（空可）</td></tr>
+    <tr><td class="c">12</td><td>税率</td><td>税率の整数（税区分なしは空）</td></tr>
+    <tr><td class="c">13</td><td>税額</td><td>行の税額（整数）</td></tr>
+    <tr><td class="c">14</td><td>税計算区分</td><td>「別記」「内税」「対象外」のいずれか（下表）</td></tr>
+    <tr><td class="c">15</td><td>金額</td><td>行の金額（整数、引用符なし）</td></tr>
+    <tr><td class="c">16</td><td>摘要</td><td>行摘要（空なら伝票摘要）</td></tr>
+    <tr><td class="c">17</td><td>申請番号</td><td><code>EXP-2026-00006</code> の形式</td></tr>
+    <tr><td class="c">18</td><td>申請者</td><td>申請者名</td></tr>
+    <tr><td class="c">19</td><td>伝票種別</td><td>「承認」「支払」「反対仕訳」のいずれか</td></tr>
+    <tr><td class="c">20</td><td>インボイス登録番号</td><td>元明細の登録番号。複数明細を集約した行では先頭の値 + 「 他N件」</td></tr>
+  </tbody>
+</table>
+<h4>税計算区分</h4>
+<table>
+  <thead><tr><th>値</th><th>意味</th><th>どの行に付くか</th></tr></thead>
+  <tbody>
+    <tr><td>別記</td><td>税抜経理の費用行。税額は 0 で、仮払消費税の行が別にあります</td><td>金額が「税抜（NET）」の行</td></tr>
+    <tr><td>内税</td><td>税込経理の費用行。税額列に明細の税額合計が入ります</td><td>金額が「税込（GROSS）」で税区分がある行</td></tr>
+    <tr><td>対象外</td><td>消費税の対象外として扱う行</td><td>未払金・普通預金・仮払金などの負債・資産行、仮払消費税の行</td></tr>
+  </tbody>
+</table>
+<h4>Excel で開く・Shift_JIS が必要な場合</h4>
+<ul>
+  <li>UTF-8 BOM 付きなので、Excel でダブルクリックすればそのまま文字化けせずに開けます。文字列列はすべて <code>"…"</code> で囲まれ、<code>=</code> <code>+</code> <code>-</code> <code>@</code> で始まる値には先頭に <code>'</code> が付きます（数式として解釈されないための措置です）。</li>
+  <li>Shift_JIS（CP932）の CSV を要求する会計ソフトへ渡す場合は、Excel で開いて「名前を付けて保存」→ ファイルの種類「CSV (コンマ区切り)」で保存し直してください。本アプリは Shift_JIS では出力しません（Node.js 標準にエンコーダが無いため）。</li>
+</ul>
+
+<h3 id="ch5-10">5.10 確定取消と反対仕訳の使い分け</h3>
+<figure>
+<svg viewBox="0 0 960 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="確定取消と反対仕訳" font-family='system-ui,"Yu Gothic UI",Meiryo,sans-serif' font-size="12">
+  <defs>
+    <marker id="e1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c77700"/></marker>
+    <marker id="e2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f5fa8"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="250" fill="#fff"/>
+  <text x="20" y="28" font-size="14" font-weight="bold" fill="#c77700">A. CSV 未出力の確定仕訳 → 確定取消</text>
+  <rect x="20" y="44" width="150" height="46" rx="8" fill="#e6f3e7" stroke="#2e7d32" stroke-width="2"/><text x="95" y="72" text-anchor="middle" font-weight="bold">確定</text>
+  <line x1="170" y1="67" x2="268" y2="67" stroke="#c77700" stroke-width="2" marker-end="url(#e1)"/><text x="219" y="58" text-anchor="middle">確定取消</text><text x="219" y="84" text-anchor="middle" font-size="12">理由必須</text>
+  <rect x="270" y="44" width="150" height="46" rx="8" fill="#f1f1f1" stroke="#6b7280" stroke-width="2"/><text x="345" y="66" text-anchor="middle" font-weight="bold">取消</text><text x="345" y="82" text-anchor="middle" font-size="12">仕訳番号は保持</text>
+  <text x="20" y="118" fill="#4b5563">申請は 1 段階戻ります（承認仕訳: 仕訳済 → 承認済 / 支払仕訳: 支払済 → 仕訳済）。作り直すときは仕訳作成からやり直します。</text>
+  <text x="20" y="138" fill="#4b5563">承認仕訳の取消は、支払仕訳が有効なうちはできません（先に支払仕訳を取り消します）。</text>
+  <text x="20" y="176" font-size="14" font-weight="bold" fill="#1f5fa8">B. CSV 出力済の仕訳 → 反対仕訳</text>
+  <rect x="20" y="192" width="150" height="46" rx="8" fill="#e3edf9" stroke="#1f5fa8" stroke-width="2"/><text x="95" y="220" text-anchor="middle" font-weight="bold">出力済</text>
+  <line x1="170" y1="215" x2="268" y2="215" stroke="#1f5fa8" stroke-width="2" marker-end="url(#e2)"/><text x="219" y="206" text-anchor="middle">反対仕訳</text><text x="219" y="232" text-anchor="middle" font-size="12">計上日・理由</text>
+  <rect x="270" y="192" width="150" height="46" rx="8" fill="#f1f1f1" stroke="#6b7280" stroke-width="2"/><text x="345" y="220" text-anchor="middle" font-weight="bold">反対仕訳済</text>
+  <line x1="420" y1="215" x2="518" y2="215" stroke="#1f5fa8" stroke-width="2" marker-end="url(#e2)"/><text x="469" y="206" text-anchor="middle">新しい伝票を作成</text>
+  <rect x="520" y="192" width="200" height="46" rx="8" fill="#e6f3e7" stroke="#2e7d32" stroke-width="2"/><text x="620" y="214" text-anchor="middle" font-weight="bold">反対仕訳（確定・採番済）</text><text x="620" y="230" text-anchor="middle" font-size="12">全行の借方・貸方を反転</text>
+  <line x1="720" y1="215" x2="800" y2="215" stroke="#1f5fa8" stroke-width="2" marker-end="url(#e2)"/>
+  <rect x="802" y="192" width="140" height="46" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/><text x="872" y="214" text-anchor="middle" font-weight="bold">CSV に出力</text><text x="872" y="230" text-anchor="middle" font-size="12">会計ソフトで赤伝処理</text>
+</svg>
+<figcaption>図 23: 確定取消（未出力）と反対仕訳（出力済）の使い分け</figcaption>
+</figure>
+<table>
+  <thead><tr><th>項目</th><th>確定取消</th><th>反対仕訳</th></tr></thead>
+  <tbody>
+    <tr><td>使える状態</td><td>確定（CSV 未出力）</td><td>出力済（CSV 出力済）</td></tr>
+    <tr><td>ボタン</td><td><span class="btn">確定取消</span>。取消理由が必須</td><td><span class="btn">反対仕訳</span>。反対仕訳の計上日と理由が必須</td></tr>
+    <tr><td>元の仕訳</td><td>状態「取消」。仕訳番号は保持され欠番になりません</td><td>状態「反対仕訳済」。新しい反対仕訳（確定・採番済、摘要「反対仕訳: 元番号 理由」）へのリンクが表示されます</td></tr>
+    <tr><td>申請の状態</td><td colspan="2">承認仕訳なら 仕訳済（または支払不要で支払済）→ 承認済 に、支払仕訳なら 支払済 → 仕訳済 に戻ります。承認仕訳の取消・反転は、同じ申請に有効な支払仕訳（取消・反対仕訳済以外）が残っていると「支払仕訳 JE-… が存在します。先に支払仕訳を取り消してください」で止まります</td></tr>
+    <tr><td>会計ソフト側</td><td>まだ渡していないので何もしません</td><td>反対仕訳は CSV に通常行として出力されます。会計ソフト側で赤伝（マイナス伝票）として取り込みます</td></tr>
+    <tr><td>できないこと</td><td>出力済の仕訳（「出力済の仕訳は確定取消できません。反対仕訳を使ってください」）、反対仕訳そのもの</td><td>未出力の確定仕訳（確定取消を使います）、反対仕訳をさらに反転すること</td></tr>
+  </tbody>
+</table>
+<h4>仕訳の状態</h4>
+<table>
+  <thead><tr><th>状態</th><th>意味</th><th>できる操作</th></tr></thead>
+  <tbody>
+    <tr><td>下書き</td><td>作成直後。仕訳番号は未採番</td><td>行編集・保存・確定・破棄</td></tr>
+    <tr><td>確定</td><td>採番済。CSV 未出力</td><td>確定取消</td></tr>
+    <tr><td>出力済</td><td>CSV 出力済（出力日時を記録）</td><td>反対仕訳、再出力</td></tr>
+    <tr><td>取消</td><td>確定取消した仕訳（番号は保持）</td><td>表示のみ</td></tr>
+    <tr><td>反対仕訳済</td><td>反対仕訳で打ち消された元仕訳</td><td>表示のみ（反対仕訳へのリンク）</td></tr>
+  </tbody>
+</table>
+</section>
+
+
+<!-- ===================================================== 6 ===================================================== -->
+<section id="ch6">
+<h2>6. 管理者の操作</h2>
+<p>管理者（ADMIN ロール）はメニュー「管理」から、ユーザー・部門・各種マスタ・承認ルート・仕訳テンプレートを保守し、進行中タスクの代理承認、監査ログの閲覧、設定とバックアップを行います。マスタ画面は共通の作りで、上部の検索・状態フィルタ、<span class="btn">新規作成</span>、各行の <span class="btn">編集</span> / <span class="btn">無効化</span>（<span class="btn">有効化</span>）/ <span class="btn">削除</span> で操作します。作成・編集はモーダルで行い、入力誤りは項目の下に赤字で表示されます。</p>
+
+<h3 id="ch6-1">6.1 ユーザー</h3>
+<figure>
+<img src="img/18-admin-users.png" alt="ユーザー管理。検索・部門・ロール・状態のフィルタと、ログインID・氏名・メール・部門・ロール・部門長・委任・状態の一覧、編集・パスワード初期化・無効化ボタン">
+<figcaption>図 24: ユーザー管理（ロール・部門長・委任の状況を一覧で確認できます）</figcaption>
+</figure>
+<h4>作成・編集</h4>
+<table>
+  <thead><tr><th>項目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>ログインID</td><td>英数字と <code>. _ @ -</code>（50 文字以内、大文字小文字は区別しません）。重複不可</td></tr>
+    <tr><td>氏名 / メールアドレス</td><td>氏名は必須</td></tr>
+    <tr><td>所属部門</td><td>未設定のユーザーは申請を提出できません（提出時に NO_DEPARTMENT）。提出時にこの部門が申請部門として確定します</td></tr>
+    <tr><td>ロール</td><td>複数選択可。承認ステップの ROLE 指定・経理（ACCOUNTING）・管理者（ADMIN）の権限になります。ロールを変更すると、そのユーザーのログイン状態は解除されます</td></tr>
+    <tr><td>有効（ログイン可）</td><td>オフにすると無効化と同じです（後述）</td></tr>
+    <tr><td>承認の委任先 / 委任開始日 / 委任終了日</td><td>期間中に提出された申請では、委任先も候補者に加わります（本人も残ります）。終了日が空欄なら無期限です。委任は<strong>提出時点</strong>の設定で候補者に固定され、後から変更しても承認中の申請には反映されません</td></tr>
+    <tr><td>初期パスワード（作成時のみ）</td><td>省略すると 12 文字を自動生成し、作成後に <strong>1 回だけ</strong>モーダルで表示します（<span class="btn">コピー</span> ボタン付き）。閉じると再表示できないので、安全な方法で本人に伝えてください。作成直後のユーザーは初回ログイン時にパスワード変更が求められます（一覧に「初期PW」バッジ）</td></tr>
+  </tbody>
+</table>
+<h4>パスワード初期化</h4>
+<p>各行の <span class="btn">パスワード初期化</span> で新しいパスワードを自動生成し、1 回だけ表示します。本人のログイン状態は解除され、次回ログイン時にパスワード変更が求められます。監査ログには初期化した事実だけが記録され、パスワードは記録されません。</p>
+<h4>無効化と承認待ちタスクへの影響</h4>
+<ul>
+  <li><span class="btn">無効化</span> するとログイン中のセッションは切断され、以後ログインできません（ユーザーは物理削除しません）。</li>
+  <li>そのユーザーが承認待ちタスクの未行動の候補者だった場合、無効化後に「無効化しました — 承認待ちタスクへの影響」モーダルで対象タスクの一覧（申請番号 / 件名 / ステップ / 残りの有効候補者）が表示されます。<strong>残りの有効候補者が 0 のタスク</strong>は他に動ける人がいないため、「代理承認で処理」のリンクから進行中タスク画面で代理承認してください。候補者は提出時のスナップショットで固定されており、自動では再解決されません。</li>
+  <li>自分自身の無効化、最後の有効な管理者の無効化・ADMIN ロールの解除はできません（「最後の有効な管理者のため、無効化や ADMIN ロールの解除はできません」）。</li>
+  <li>有効な承認ルートが「指定ユーザー」ステップや申請者条件でそのユーザーを参照している場合は「使用中のため無効化できません」となり、参照しているルートの一覧が表示されます。先にルートを修正または無効化してください。</li>
+</ul>
+
+<h3 id="ch6-2">6.2 部門（部門長・階層）</h3>
+<figure>
+<img src="img/26-admin-departments.png" alt="部門管理。コード・部門名・上位部門・部門長・所属人数・配下部門数・表示順・状態の一覧">
+<figcaption>図 25: 部門管理（上位部門と部門長の設定。デモは 経営（役員室）の配下に 3 部門）</figcaption>
+</figure>
+<ul>
+  <li><strong>上位部門</strong>で階層を作ります（自部門や配下の部門は指定できません。上限 20 階層）。承認ルートの条件「部門（配下の部門を含む）」は、この階層を遡って判定します。</li>
+  <li><strong>部門長</strong>は承認ステップ「申請部門の部門長」「指定部門の部門長」の承認者になります。部門長が未設定、または部門長が申請者本人・無効ユーザーのときは、上位部門の部門長へ遡って解決されます。部門長が無効ユーザーになっていると一覧に「無効ユーザー」バッジが出ます。</li>
+  <li>「所属」は所属する有効ユーザー数、「配下」は有効な直下部門数です。有効な部門を部門長未設定のまま保存すると警告が出ます（一覧の部門長欄は「未設定」表示）。</li>
+  <li>ユーザー・申請・明細・承認ルートから参照されている部門は削除できません（無効化を使います）。</li>
+</ul>
+
+<h3 id="ch6-3">6.3 勘定科目・税区分・経費区分・支払方法</h3>
+<figure>
+<img src="img/27-admin-tax-codes.png" alt="税区分管理。コード・税区分名・税率・控除割合・仮払消費税科目・有効期間・表示順・状態の一覧">
+<figcaption>図 26: 税区分管理（経過措置の税区分は控除割合 80% / 50% と有効期間で表現します）</figcaption>
+</figure>
+<table>
+  <thead><tr><th>マスタ</th><th>主な項目</th><th>役割</th></tr></thead>
+  <tbody>
+    <tr><td>勘定科目</td><td>科目コード（作成後は変更不可）/ 科目名 / 科目区分（資産・負債・費用・収益・純資産）/ 表示順 / 有効</td><td>経費区分の科目、支払方法の貸方科目、税区分の仮払消費税科目、テンプレートの固定科目として参照されます</td></tr>
+    <tr><td>税区分</td><td>税区分コード / 税区分名 / 税率（%）/ 控除割合（100 / 80 / 50 / 0）/ 仮払消費税科目 / 有効開始日・終了日 / 表示順 / 有効</td><td>明細の税額計算と仕訳の税区分。課税の税区分には仮払消費税科目を設定してください（未設定だと税抜経理テンプレートの仮払消費税行でエラーになります）。有効期間外の日付の明細は提出できません</td></tr>
+    <tr><td>経費区分</td><td>区分コード / 区分名 / 勘定科目 / 既定税区分 / 表示順 / 有効</td><td>明細で選ぶ区分。選択時に既定税区分が入り、仕訳では「経費区分の科目」に使われます。費用科目以外を選ぶと警告が出ます</td></tr>
+    <tr><td>支払方法</td><td>支払方法コード / 支払方法名 / 貸方科目 / 精算種別（REIMBURSE 立替払い・本人へ振込 / EXTERNAL 外部決済 / NONE 支払不要）/ 表示順 / 有効</td><td>承認仕訳の貸方科目と支払要否を決めます。REIMBURSE の明細がある申請だけが支払仕訳の対象です</td></tr>
+  </tbody>
+</table>
+<div class="note"><strong>使用中（IN_USE）の扱い:</strong> 申請・仕訳・ルート・テンプレートから参照されているマスタは <span class="btn">削除</span> できず、「使用中のため削除できません」モーダルに参照元（例「ユーザー（所属部門）: 2 件」「承認ルート R_DEV 開発部（condition_json.department_ids[0]）」）が表示されます。使用を止めたいときは同じモーダルの <span class="btn">無効化する</span>、または一覧の <span class="btn">無効化</span> を使います。無効化したマスタは新しい申請・設定では選べなくなりますが、過去のデータはそのまま残ります。ただし、<strong>有効な承認ルート・仕訳テンプレートの定義（JSON）が参照しているマスタは無効化もできません</strong>。先にそのルート・テンプレートを修正または無効化してください。<br>
+支払方法の<strong>精算種別</strong>は、提出済み（下書き・却下・取消以外）の申請明細が参照している間は変更できません（支払要否が後から反転するのを防ぐため）。精算種別を変えたいときは、その支払方法を無効化して新しい支払方法を作成します。</div>
+
+<h3 id="ch6-4">6.4 ロール</h3>
+<p>ロールは コード（英大文字で始まり、英大文字・数字・<code>_</code>、30 文字以内。作成後は変更不可）と名称で追加できます。追加したロールは承認ステップの「指定ロール保持者」や、ルート条件の「申請者ロール」に使えます。システムロール（ADMIN / ACCOUNTING / EXECUTIVE）は削除できません。ユーザーに割り当て済み、または有効なルートが参照しているロールも削除できません。</p>
+
+<h3 id="ch6-5">6.5 進行中タスクと代理承認</h3>
+<figure>
+<img src="img/23-admin-approval-tasks.png" alt="進行中タスク。承認待ちタスク 5 件の申請番号・件名/申請者・金額・ステップ・候補者・提出/経過と、代理承認・代理却下・代理差戻し・詳細ボタン">
+<figcaption>図 27: 進行中タスク（承認待ちのタスクを申請ごとに表示。候補者不在の申請はここから代理処理します）</figcaption>
+</figure>
+<p>「進行中タスク」には承認待ち（PENDING）のタスクが申請ごとに表示されます。既定は「いま承認待ちのステップ」だけで、「将来のステップ（現在の承認待ちでないタスク）も表示」にチェックすると先のステップも見られます。候補者欄には候補者名（承認済みは ✓、委任先は「（代理人）」、無効ユーザーは打消し線）と、「無効ユーザーを含む」「行動できる候補者なし」の警告バッジが出ます。</p>
+<h4>代理承認 / 代理却下 / 代理差戻し</h4>
+<ol>
+  <li>対象タスクの <span class="btn">代理承認</span>（または <span class="btn">代理却下</span> / <span class="btn">代理差戻し</span>）を押します。</li>
+  <li>モーダルで<strong>被代理者（候補者）</strong>を選びます。「誰に代わって処理するか」で、そのタスクの候補者から選びます。</li>
+  <li><strong>コメント（必須）</strong>に理由（例: 承認者が長期不在のため）を入力し、<span class="btn">代理承認</span> を押します。</li>
+</ol>
+<ul>
+  <li>履歴とステッパーには「被代理者（代理: 管理者）」と記録され、監査ログにも残ります。全員承認（ALL）のステップでは被代理者の分の承認として数えられます。</li>
+  <li>申請者本人を被代理者にすること、管理者自身の申請に代理承認することはできません（「申請者本人を被代理者に指定することはできません」「自分の申請に対して代理承認はできません」）。</li>
+  <li>管理者自身がそのタスクの候補者でもある場合、承認画面から本人として処理できます。他の候補者を被代理者に指定すれば代理として処理されます。</li>
+  <li>候補者全員が無効化されて誰も行動できない申請（「行動できる候補者なし」）も、ここから代理処理できます。</li>
+</ul>
+
+<h3 id="ch6-6">6.6 監査ログ</h3>
+<p>監査ログ（図 14）は追記専用で、画面からの編集・削除はできません。期間（自・至）/ ユーザー / 操作（action）/ 対象種別 / 対象ID / キーワード で絞り込めます。1 行に 日時（秒まで）/ ユーザー / 操作（日本語名とコード）/ 対象 / IP / 詳細（変更前後の値などを折り畳み表示）が並びます。</p>
+<table>
+  <thead><tr><th>分類</th><th>記録される操作（コード）</th></tr></thead>
+  <tbody>
+    <tr><td>認証</td><td>ログイン成功・失敗・ロック（LOGIN_OK / LOGIN_FAIL / LOGIN_LOCKED）、ログアウト、パスワード変更・初期化</td></tr>
+    <tr><td>申請</td><td>作成・更新・削除・提出・取下げ・取消・複製（REPORT_*）</td></tr>
+    <tr><td>承認</td><td>承認・却下・差戻し（APPROVE / REJECT / RETURN。代理・委任は被代理者付き）</td></tr>
+    <tr><td>仕訳</td><td>生成・更新・確定・確定取消・反対仕訳・破棄・CSV出力（JOURNAL_*）</td></tr>
+    <tr><td>マスタ・設定</td><td>マスタ登録・更新・無効化（変更前後の値付き。パスワードは含みません）、設定変更（SETTINGS_UPDATE）、バックアップ（BACKUP）</td></tr>
+    <tr><td>権限</td><td>権限のない操作の試行（ACCESS_DENIED）</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch6-7">6.7 設定</h3>
+<figure>
+<img src="img/25-admin-settings.png" alt="設定画面。会社名、消費税額の丸め方式、年度開始月、少額特例、デモヒント表示の基本設定と、バックアップカード">
+<figcaption>図 28: 設定（基本設定とバックアップ）</figcaption>
+</figure>
+<table>
+  <thead><tr><th>項目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>会社名</td><td>画面ヘッダとログイン画面に表示されます</td></tr>
+    <tr><td>消費税額の丸め方式</td><td>切り捨て（FLOOR、既定）/ 四捨五入（ROUND）。明細の税額を自動計算するときの丸めです。<strong>変更は以後保存される明細にのみ適用</strong>され、既存の明細は再計算されません。帳簿積上げのため切り上げは設けていません</td></tr>
+    <tr><td>年度開始月</td><td>申請番号 <code>EXP-{年度}-…</code> / 仕訳番号 <code>JE-{年度}-…</code> の年度判定に使います（既定 4 月。開始月より前の日付は前年度）</td></tr>
+    <tr><td>少額特例を適用する</td><td>オンのとき、1 万円未満の明細は適格請求書なしでも控除 100% の税区分を既定のままにします（経過措置の税区分を提案しません）</td></tr>
+    <tr><td>ログイン画面にデモアカウントのヒントを表示する</td><td>実運用ではオフにします（デモモード起動時のみ表示されます）</td></tr>
+  </tbody>
+</table>
+<p>変更は <span class="btn">保存</span> で反映され、変更前後の値が監査ログ（設定変更）に残ります。</p>
+
+<h3 id="ch6-8">6.8 バックアップ</h3>
+<p>設定画面の <span class="btn">バックアップ</span> を押すと、稼働中でも整合したデータベースのコピーを <code>data/backup-YYYYMMDD-HHmmss.db</code> に作成し、ファイル名・保存先・サイズ・作成日時を表示します（監査ログ BACKUP）。</p>
+<ul>
+  <li>WAL 使用中は <code>expense.db</code> 単体のコピーでは不整合になることがあります。持ち運びはこの機能か、サーバ停止後に行ってください。</li>
+  <li>復元は、サーバを停止して <code>data/expense.db</code>（<code>-wal</code> / <code>-shm</code> を含む）をバックアップファイルで置き換えます（バックアップファイルを <code>expense.db</code> に改名）。</li>
+</ul>
+</section>
+
+
+<!-- ===================================================== 7 ===================================================== -->
+<section id="ch7">
+<h2>7. 承認ルートの設計ガイド</h2>
+<p>承認ルートは「適用条件」と「ステップ列」の組合せです。提出時に条件へ一致するルートが選ばれ、各ステップが承認タスクとして実体化されます。この章では画面の使い方、選択と実体化の仕組み、よくある設計例を説明します。</p>
+
+<h3 id="ch7-1">7.1 画面の使い方</h3>
+<figure>
+<img src="img/19-admin-routes-list.png" alt="承認ルート一覧。ルートの選ばれ方の説明と、優先度・コード/名称・条件・ステップ・状態・適用申請・更新日時の一覧、編集・複製・無効化ボタン">
+<figcaption>図 29: 承認ルート一覧（デモの 4 本。優先度の小さい順に評価されます）</figcaption>
+</figure>
+<p>一覧には 優先度 / コード・名称 / 条件 / ステップ / 状態（有効・既定）/ 適用申請（このルートで提出された申請数）/ 更新日時 が並びます。<span class="btn">新規作成</span>、<span class="btn">編集</span>、<span class="btn">複製</span>（コードに <code>_COPY</code>、名称に「（複製）」を付けた新規画面）、<span class="btn">無効化</span> / <span class="btn">有効化</span> があります。編集画面（図 13）は左右 2 列です。</p>
+<h4>左列: ヘッダ・適用条件・ステップ</h4>
+<table>
+  <thead><tr><th>ブロック</th><th>項目</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td rowspan="6">ヘッダ</td><td>コード</td><td>英数字・<code>_</code>・<code>-</code>（50 文字以内）。一意</td></tr>
+    <tr><td>名称 / 説明</td><td>表示名と運用メモ</td></tr>
+    <tr><td>優先度</td><td>小さいほど先に評価されます（同値は ID 順）。既存の有効ルートと重複すると保存時に警告が出ます</td></tr>
+    <tr><td>既定ルート</td><td>どの条件にも一致しない申請に適用。有効ルートで 1 件のみ（新たに既定にすると既存の既定は自動解除）</td></tr>
+    <tr><td>有効</td><td>オフにすると以後の提出で選ばれません（進行中の申請には影響しません）</td></tr>
+    <tr><td>このルートで提出された申請</td><td>参照数。1 件以上あると削除できません（無効化を使います）</td></tr>
+    <tr><td rowspan="6">適用条件<br><span class="small">（空欄 = 条件なし。複数指定は AND）</span></td><td>金額 下限（円以上）/ 上限（円未満）</td><td>税込合計が「下限 ≤ 金額 &lt; 上限」のとき一致（半開区間）</td></tr>
+    <tr><td>部門（配下の部門を含む）</td><td>申請部門がいずれか、またはその配下なら一致</td></tr>
+    <tr><td>経費区分</td><td>明細に 1 件でも含まれれば一致</td></tr>
+    <tr><td>支払方法</td><td>明細に 1 件でも含まれれば一致</td></tr>
+    <tr><td>申請者ロール</td><td>申請者がいずれかのロールを保持していれば一致</td></tr>
+    <tr><td>申請者</td><td>申請者がいずれかなら一致</td></tr>
+    <tr><td rowspan="8">ステップ<br><span class="small">（上から順に承認。1 行 = 2 段）</span></td><td>ステップ名</td><td>表示名（例: 部門長承認）</td></tr>
+    <tr><td>承認者種別 / 承認者（参照）</td><td>申請部門の部門長（参照不要）/ 指定部門の部門長（部門を選択）/ 指定ユーザー（ユーザーを選択）/ 指定ロール保持者（ロールを選択。保持者全員が候補）</td></tr>
+    <tr><td>完了条件</td><td>いずれか 1 人（ANY）/ 全員（ALL）</td></tr>
+    <tr><td>金額基準（円以上）</td><td>税込合計がこの額以上のときだけ適用（未満はスキップ。空欄は常に適用）</td></tr>
+    <tr><td>本人が候補のとき</td><td>本人を除外（空ならスキップ）/ 本人承認を許可 / 本人を除外し上位部門長へ（ESCALATE。部門長系の種別のみ意味を持ちます）</td></tr>
+    <tr><td>候補 0 人のとき</td><td>スキップ / 提出エラー（既定）。提出エラーは設定不備を提出時に顕在化させます</td></tr>
+    <tr><td>前ステップと同一承認者ならスキップ</td><td>候補者全員が同じ回の前ステップで承認済みならスキップ</td></tr>
+    <tr><td>操作</td><td>↑ ↓ で並び替え（番号は自動採番）、<span class="btn">削除</span>、<span class="btn">ステップを追加</span>、「よく使うステップを追加…」（部門長承認 / 役員承認（いずれか 1 人・全員）/ 経理確認 の雛形）</td></tr>
+  </tbody>
+</table>
+<h4>右列: 定義チェック・テスト実行・JSON 入出力</h4>
+<ul>
+  <li><strong>定義チェック（入力のたびに実行）</strong>: 保存前の検証結果を表示します。「定義チェック: 問題ありません」なら保存できます。エラー（保存できません）は該当行・項目にも赤字で表示され、警告（保存はできます）は優先度の重複などです。保存時にサーバでも同じ検証を行います。</li>
+  <li><strong>テスト実行（保存前）</strong>: 申請者 / 金額（税込合計）/ 申請部門（省略時は申請者の所属）/ 提出日（委任期間の判定日）/ 経費区分 / 支払方法 を仮定して、<strong>未保存の定義</strong>を評価します。結果には 採用ルート、判定条件、ステップごとの結果（承認待ちになる / スキップ（理由）/ 提出エラー）と候補者名が表示されます。より優先度の小さい既存ルートが先に一致する場合は「優先度の小さいルート「…」（優先度 n）が先に一致します」の警告が出ます。</li>
+  <li><strong>JSON 入出力</strong>: <span class="btn">現在の定義を表示</span> で定義全体の JSON を表示し、<span class="btn">コピー</span> で他の環境へ持ち出せます。JSON を貼り付けて <span class="btn">フォームへ反映</span> すると左の入力に取り込まれます（保存は <span class="btn">保存</span> ボタンで行います）。</li>
+</ul>
+<p>保存すると既定値がすべて補完された完全な形で保存されます。ルート定義の JSON は 64 KB までです。</p>
+
+<h3 id="ch7-2">7.2 ルートの選ばれ方とステップの実体化</h3>
+<figure>
+<svg viewBox="0 0 960 590" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ルート選択とステップ実体化" font-family='system-ui,"Yu Gothic UI",Meiryo,sans-serif' font-size="12">
+  <defs>
+    <marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f5fa8"/></marker>
+    <marker id="c2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c77700"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="590" fill="#fff"/>
+  <!-- left: route selection -->
+  <text x="20" y="28" font-size="15" font-weight="bold" fill="#1f5fa8">① ルート選択（提出時）</text>
+  <rect x="20" y="42" width="400" height="58" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/>
+  <text x="32" y="64" font-weight="bold">申請の判定値</text>
+  <text x="32" y="86">申請部門: 営業部 / 税込合計: 66,000 円 / 経費区分: 交際費 / 支払方法: 立替払い</text>
+  <text x="20" y="128" fill="#4b5563">有効なルートを優先度の小さい順に評価し、条件に「すべて」一致した最初のルートを採用</text>
+  <rect x="20" y="140" width="400" height="40" rx="6" fill="#f6f8fb" stroke="#c8ced8"/><text x="32" y="158" font-weight="bold">優先度 10  R_HIGH 高額申請</text><text x="32" y="174" fill="#4b5563">条件: 金額 100,000 円以上 → 66,000 円なので不一致</text>
+  <text x="404" y="165" text-anchor="end" font-size="16" fill="#6b7280">✕</text>
+  <rect x="20" y="188" width="400" height="40" rx="6" fill="#f6f8fb" stroke="#c8ced8"/><text x="32" y="206" font-weight="bold">優先度 12  R_DEV 開発部</text><text x="32" y="222" fill="#4b5563">条件: 部門 = 開発部（配下含む）→ 営業部なので不一致</text>
+  <text x="404" y="213" text-anchor="end" font-size="16" fill="#6b7280">✕</text>
+  <rect x="20" y="236" width="400" height="40" rx="6" fill="#e6f3e7" stroke="#2e7d32" stroke-width="2"/><text x="32" y="254" font-weight="bold">優先度 15  R_ENT 交際費</text><text x="32" y="270" fill="#4b5563">条件: 経費区分に交際費を含む → 一致。このルートを採用</text>
+  <text x="404" y="261" text-anchor="end" font-size="16" fill="#2e7d32">✓</text>
+  <rect x="20" y="284" width="400" height="40" rx="6" fill="#f6f8fb" stroke="#c8ced8" stroke-dasharray="4 3"/><text x="32" y="302" font-weight="bold">優先度 20  R_STD 標準（既定）</text><text x="32" y="318" fill="#4b5563">条件なし（全申請に一致）。先に一致したルートがあれば評価されない</text>
+  <text x="20" y="352" fill="#4b5563">・複数の条件は AND。OR は「条件を分けた複数ルート + 優先度」で表す</text>
+  <text x="20" y="372" fill="#4b5563">・一致も既定も無ければ提出エラー NO_ROUTE</text>
+  <text x="20" y="392" fill="#4b5563">・採用したルート定義は申請に保存（スナップショット）され、後からルートを変えても影響しない</text>
+  <!-- arrow to right -->
+  <line x1="424" y1="256" x2="486" y2="256" stroke="#1f5fa8" stroke-width="2" marker-end="url(#c1)"/>
+  <!-- right: step build -->
+  <text x="480" y="28" font-size="15" font-weight="bold" fill="#1f5fa8">② ステップの実体化（ステップごとに順に判定）</text>
+  <g>
+    <rect x="480" y="42" width="280" height="34" rx="6" fill="#e3edf9" stroke="#1f5fa8"/><text x="492" y="64">① 金額基準: 合計 &lt; 基準額 なら</text>
+    <line x1="760" y1="59" x2="800" y2="59" stroke="#c77700" stroke-width="2" marker-end="url(#c2)"/><text x="806" y="56" fill="#c77700">スキップ</text><text x="806" y="71" fill="#c77700">（金額基準未満）</text>
+    <line x1="620" y1="76" x2="620" y2="94" stroke="#1f5fa8" stroke-width="2" marker-end="url(#c1)"/>
+    <rect x="480" y="96" width="280" height="34" rx="6" fill="#e3edf9" stroke="#1f5fa8"/><text x="492" y="118">② 候補解決（有効ユーザーのみ）</text>
+    <line x1="620" y1="130" x2="620" y2="148" stroke="#1f5fa8" stroke-width="2" marker-end="url(#c1)"/>
+    <rect x="480" y="150" width="280" height="34" rx="6" fill="#e3edf9" stroke="#1f5fa8"/><text x="492" y="172">③ 委任: 期間中の委任先を追加（本人も残す）</text>
+    <line x1="620" y1="184" x2="620" y2="202" stroke="#1f5fa8" stroke-width="2" marker-end="url(#c1)"/>
+    <rect x="480" y="204" width="280" height="34" rx="6" fill="#e3edf9" stroke="#1f5fa8"/><text x="492" y="226">④ 候補 0 人なら</text>
+    <line x1="760" y1="221" x2="800" y2="221" stroke="#c77700" stroke-width="2" marker-end="url(#c2)"/><text x="806" y="212" fill="#c77700">スキップ</text><text x="806" y="227" fill="#c77700">（候補者なし）</text><text x="806" y="242" fill="#c77700">または 提出エラー</text>
+    <line x1="620" y1="238" x2="620" y2="256" stroke="#1f5fa8" stroke-width="2" marker-end="url(#c1)"/>
+    <rect x="480" y="258" width="280" height="34" rx="6" fill="#e3edf9" stroke="#1f5fa8"/><text x="492" y="280">⑤ 本人が候補なら: 除外 / 許可 / 上位へ</text>
+    <line x1="760" y1="275" x2="800" y2="275" stroke="#c77700" stroke-width="2" marker-end="url(#c2)"/><text x="806" y="272" fill="#c77700">空ならスキップ</text><text x="806" y="287" fill="#c77700">（本人のため）</text>
+    <line x1="620" y1="292" x2="620" y2="310" stroke="#1f5fa8" stroke-width="2" marker-end="url(#c1)"/>
+    <rect x="480" y="312" width="280" height="34" rx="6" fill="#e3edf9" stroke="#1f5fa8"/><text x="492" y="334">⑥ 全員が前ステップで承認済みなら</text>
+    <line x1="760" y1="329" x2="800" y2="329" stroke="#c77700" stroke-width="2" marker-end="url(#c2)"/><text x="806" y="326" fill="#c77700">スキップ</text><text x="806" y="341" fill="#c77700">（同一承認者）</text>
+    <line x1="620" y1="346" x2="620" y2="364" stroke="#1f5fa8" stroke-width="2" marker-end="url(#c1)"/>
+    <rect x="480" y="366" width="280" height="34" rx="6" fill="#e6f3e7" stroke="#2e7d32" stroke-width="2"/><text x="492" y="388" font-weight="bold">⑦ 候補者を保存し、承認待ちタスクにする</text>
+  </g>
+  <text x="480" y="426" fill="#4b5563">・例（R_ENT に sato が申請）:</text>
+  <text x="480" y="446" fill="#4b5563">　1. 部門長承認 → 営業部長は本人なので上位（経営）の shacho へ</text>
+  <text x="480" y="466" fill="#4b5563">　2. 役員承認（いずれか 1 人）→ shacho・senmu</text>
+  <text x="480" y="486" fill="#4b5563">　3. 経理確認 → takahashi・suzuki</text>
+  <text x="480" y="512" fill="#4b5563">・全ステップがスキップなら提出と同時に「承認済」（自動承認）</text>
+  <text x="480" y="532" fill="#4b5563">・候補者は提出時点で固定（部門長交代・委任変更・無効化で再解決しない）</text>
+  <!-- legend -->
+  <line x1="20" y1="566" x2="60" y2="566" stroke="#1f5fa8" stroke-width="2" marker-end="url(#c1)"/><text x="66" y="570">次の判定へ</text>
+  <line x1="180" y1="566" x2="220" y2="566" stroke="#c77700" stroke-width="2" marker-end="url(#c2)"/><text x="226" y="570">スキップ / エラーで抜ける</text>
+  <rect x="400" y="558" width="14" height="14" fill="#e6f3e7" stroke="#2e7d32"/><text x="420" y="570">採用・保存</text>
+</svg>
+<figcaption>図 30: ルート選択（左）と各ステップの実体化（右）の流れ。例は #6「営業部懇親会」（sato の交際費申請）</figcaption>
+</figure>
+<ul>
+  <li>再提出は round を +1 し、ルートを選び直して常にステップ 1 から始めます。</li>
+  <li>承認が次のステップへ進むときにも「前ステップと同一承認者ならスキップ」は再評価されます（承認した人が次のステップの候補者全員と一致すれば飛ばします）。</li>
+  <li>全員承認（ALL）は「有効な候補者（委任先を除く）全員が行動済み」で完了します。途中で無効化された未行動の候補者は完了を妨げません。</li>
+</ul>
+
+<h3 id="ch7-3">7.3 設計例</h3>
+<p>以下の JSON は保存される定義の抜粋です（画面で入力すれば自動的にこの形になります。ID はデモデータの値で、部門: 経営 1 / 営業部 2 / 開発部 3 / 管理部 4、ユーザー: shacho 2 / senmu 3、経費区分: 交際費 3 です）。各例の末尾に「テスト実行」での確認方法を示します。</p>
+
+<h4>例 1: 標準の 2 段階（部門長 → 経理）</h4>
+<p>既定ルート。条件なしで、部門長承認の後に経理ロールの誰か 1 人が確認します。デモの <code>R_STD</code> です。</p>
+<pre><code>{ "code": "R_STD", "name": "標準", "priority": 20, "is_default": 1,
+  "condition_json": {},
+  "steps_json": [
+    { "seq": 1, "name": "部門長承認", "approver_type": "DEPT_MANAGER", "approver_ref": null, "mode": "ANY",
+      "min_amount": null, "self_action": "ESCALATE", "on_empty": "SKIP", "skip_if_same_approver": 0 },
+    { "seq": 2, "name": "経理確認", "approver_type": "ROLE", "approver_ref": "ACCOUNTING", "mode": "ANY",
+      "min_amount": null, "self_action": "SKIP", "on_empty": "ERROR", "skip_if_same_approver": 1 } ] }</code></pre>
+<p class="small">確認: 申請者 yamada・金額 10,000 でテスト実行 → 採用ルート R_STD、1. 佐藤 一郎 → 2. 高橋 誠、鈴木 恵。</p>
+
+<h4>例 2: 金額で分岐する（複数ルート + 優先度 = OR の表現）</h4>
+<p>「10 万円以上は役員承認を挟む」を、条件付きルート（優先度 10）と既定ルート（優先度 20）の 2 本で表します。条件は 1 ルート内では AND なので、「交際費 <em>または</em> 10 万円以上なら役員承認」のような OR は、同じステップ列を持つルートを条件ごとに分けて優先度で並べます（デモの <code>R_HIGH</code>（金額）と <code>R_ENT</code>（交際費）がこの形です）。</p>
+<pre><code>{ "code": "R_HIGH", "name": "高額申請", "priority": 10, "is_default": 0,
+  "condition_json": { "min_amount": 100000, "max_amount": null },
+  "steps_json": [
+    { "seq": 1, "name": "部門長承認", "approver_type": "DEPT_MANAGER", "self_action": "ESCALATE", "on_empty": "SKIP" },
+    { "seq": 2, "name": "役員承認", "approver_type": "ROLE", "approver_ref": "EXECUTIVE", "mode": "ALL", "skip_if_same_approver": 1 },
+    { "seq": 3, "name": "経理確認", "approver_type": "ROLE", "approver_ref": "ACCOUNTING", "skip_if_same_approver": 1 } ] }</code></pre>
+<p class="small">確認: 金額 99,999 → R_STD が採用、100,000 → R_HIGH が採用（下限は「以上」、上限は「未満」）。優先度を既定ルートより大きくすると既定が先に一致してしまうので、テスト実行の「優先度の小さいルート「…」が先に一致します」の警告に注意します。</p>
+<p>1 本のルートの中で金額によりステップを飛ばすこともできます。ステップの「金額基準（円以上）」に 50,000 を入れると、税込合計が 50,000 円未満の申請ではそのステップが「金額基準未満」でスキップされます。</p>
+
+<h4>例 3: 部門長本人の申請は上位へ（ESCALATE）</h4>
+<p>部門長承認ステップの「本人が候補のとき」を「本人を除外し上位部門長へ」にすると、部門長自身の申請では上位部門の部門長（デモでは経営の shacho）が候補になります。デモの #6（sato の申請）と #9（takahashi の申請）がこの動きです。上位部門長が見つからない場合は「候補 0 人のとき」の設定（スキップ / 提出エラー）に従います。</p>
+<pre><code>{ "seq": 1, "name": "部門長承認", "approver_type": "DEPT_MANAGER", "approver_ref": null,
+  "mode": "ANY", "self_action": "ESCALATE", "on_empty": "SKIP" }</code></pre>
+<p class="small">確認: 申請者 sato でテスト実行 → 1. 部門長承認の候補者が 社長 太郎 になります。「本人を除外（空ならスキップ）」に変えると、同じテストで 1 段目が「スキップ（申請者本人のため）」になります。</p>
+
+<h4>例 4: 役員全員の承認（ALL）</h4>
+<p>「完了条件」を「全員」にすると、指定ロールの有効な保持者全員が承認して初めて次へ進みます。承認待ち一覧・ステッパーには「全員承認 済 n/m」が表示されます。デモの #4 は shacho 承認済・senmu 待ち（1/2）の状態です。</p>
+<pre><code>{ "seq": 2, "name": "役員承認", "approver_type": "ROLE", "approver_ref": "EXECUTIVE",
+  "mode": "ALL", "self_action": "SKIP", "on_empty": "ERROR", "skip_if_same_approver": 1 }</code></pre>
+<p class="small">確認: テスト実行の結果に「全員承認（2 人）: 社長 太郎、専務 次郎」と表示されます。役員の 1 人（例: senmu）自身の申請では本人が除外され、残りの 1 人だけの全員承認になります。</p>
+
+<h4>例 5: 他部門の部門長を通す（DEPT_MANAGER_OF）</h4>
+<p>「指定部門の部門長」は、申請部門に関係なく指定した部門の部門長を候補にします。デモの <code>R_DEV</code>（開発部の申請は管理部長の確認を挟む）です。</p>
+<pre><code>{ "code": "R_DEV", "name": "開発部", "priority": 12,
+  "condition_json": { "department_ids": [3] },
+  "steps_json": [
+    { "seq": 1, "name": "部門長承認", "approver_type": "DEPT_MANAGER", "self_action": "ESCALATE", "on_empty": "SKIP" },
+    { "seq": 2, "name": "管理部長確認", "approver_type": "DEPT_MANAGER_OF", "approver_ref": 4, "mode": "ANY", "skip_if_same_approver": 1 },
+    { "seq": 3, "name": "経理確認", "approver_type": "ROLE", "approver_ref": "ACCOUNTING", "skip_if_same_approver": 1 } ] }</code></pre>
+<p class="small">確認: 申請者 ito・金額 42,000 → R_DEV が採用、1. 田中 健 → 2. 高橋 誠 → 3. 高橋 誠、鈴木 恵。条件の部門は配下も含むため、開発部の下に課を作ってもこのルートが適用されます。</p>
+
+<h4>例 6: 特定ユーザーや申請者ロールで分岐する</h4>
+<p>条件「申請者ロール」「申請者」で、申請者の属性によりルートを分けられます。例えば役員の申請は部門長承認を省いて社長が直接承認するルートです。</p>
+<pre><code>{ "code": "R_EXEC", "name": "役員の申請", "priority": 5,
+  "condition_json": { "applicant_role_codes": ["EXECUTIVE"] },
+  "steps_json": [
+    { "seq": 1, "name": "社長承認", "approver_type": "USER", "approver_ref": 2, "mode": "ANY", "self_action": "SKIP", "on_empty": "ERROR" },
+    { "seq": 2, "name": "経理確認", "approver_type": "ROLE", "approver_ref": "ACCOUNTING", "skip_if_same_approver": 1 } ] }</code></pre>
+<p class="small">確認: 申請者 senmu でテスト実行 → R_EXEC が採用され 1. 社長 太郎。申請者 shacho では 1 段目が本人のため「スキップ（申請者本人のため）」になり、2. 経理確認 から始まります。特定の申請者だけを対象にするなら「申請者」条件（<code>applicant_user_ids</code>）を使います。指定ユーザーが無効化されるとそのルートは無効化に失敗するため（使用中）、先にルートを直します。</p>
+
+<h4>例 7: 不在時の委任と管理者の代理承認</h4>
+<p>ルート定義を変えずに不在に対応する方法が 2 つあります。</p>
+<ul>
+  <li><strong>委任</strong>（事前に分かっている不在）: 管理 &gt; ユーザー で不在者の「承認の委任先」と委任期間を設定します。期間中に提出された申請では委任先も候補者になり、委任先が処理すると履歴に「不在者（代理: 委任先）」と残ります。提出時点の設定で固定されるため、既に承認中の申請には効きません。</li>
+  <li><strong>代理承認</strong>（突発の不在・候補者全員が無効化された等）: 管理 &gt; 進行中タスク から管理者が被代理者とコメントを指定して処理します（6.5 節）。</li>
+</ul>
+<p class="small">確認: テスト実行の「提出日」に委任期間内の日付を入れると、候補者に「委任先名（代理人）」が加わって表示されます。</p>
+
+<h4>例 8: 同一承認者のスキップ</h4>
+<p>「前ステップと同一承認者ならスキップ」をオンにすると、候補者全員が同じ回の前ステップで承認済みのときにそのステップを飛ばします。デモでは経理確認と 2 段目の役員承認・管理部長確認がオンです。#8（suzuki の申請）を takahashi が部門長承認すると、経理確認の候補者は本人除外後に高橋だけになり、前ステップで承認済みなので「スキップ（前ステップと同一承認者）」となって即「承認済」になります。役員本人の高額申請でも、部門長承認（shacho）の後の役員承認が同様にスキップされます。</p>
+<p class="small">確認: テスト実行は提出時点の評価なので、承認後に起こるこのスキップは結果に出ません。申請詳細のステッパーで確認してください。</p>
+
+<h3 id="ch7-4">7.4 設計時の注意</h3>
+<ul>
+  <li>「候補 0 人のとき」の既定は<strong>提出エラー</strong>です。部門長が未設定の部門があると提出できなくなるので、部門長承認ステップは「スキップ」にするか、部門長を必ず設定します。テスト実行の「提出時にエラーになります」で事前に分かります。</li>
+  <li>有効な既定ルートが無くなると、どの条件にも一致しない申請が提出できません（保存時に警告が出ます）。</li>
+  <li>ルートを無効化しても、進行中の申請は提出時のスナップショットで進みます。</li>
+  <li>ルートが参照しているユーザー・部門・ロール・経費区分・支払方法は、そのルートが有効な間は無効化・削除できません。</li>
+</ul>
+</section>
+
+
+<!-- ===================================================== 8 ===================================================== -->
+<section id="ch8">
+<h2>8. 仕訳テンプレートの設計ガイド</h2>
+<p>仕訳テンプレートは「ヘッダ（イベント・税処理・計上日基準・伝票摘要）」と「行ルールの配列」です。経理が仕訳作成でテンプレートを選ぶと、申請の明細を行ルールごとに絞り込み・集約して仕訳行を生成します。複合仕訳（1 伝票に複数の借方・貸方行）も行ルールの組合せで表現します。</p>
+
+<h3 id="ch8-1">8.1 画面の使い方</h3>
+<figure>
+<img src="img/21-admin-templates-list.png" alt="仕訳テンプレート一覧。テンプレートの使われ方の説明と、コード/名称・イベント・税処理・計上日基準・行ルール数・状態・仕訳数・更新日時の一覧">
+<figcaption>図 31: 仕訳テンプレート一覧（デモの 4 本。承認仕訳 3 本と支払仕訳 1 本）</figcaption>
+</figure>
+<figure>
+<img src="img/22-admin-template-edit-preview.png" alt="仕訳テンプレート J_STD の編集画面。左にヘッダと行ルール表、右に定義チェック・プレビュー・JSON 入出力、下部にプレビュー結果の仕訳行と貸借合計">
+<figcaption>図 32: 仕訳テンプレート編集（J_STD）と、承認済申請 #6 に対するプレビュー結果</figcaption>
+</figure>
+<h4>ヘッダ</h4>
+<table>
+  <thead><tr><th>項目</th><th>値</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td>コード / 名称</td><td>—</td><td>コードは英数字・<code>_</code>・<code>-</code>（50 文字以内）で一意</td></tr>
+    <tr><td>イベント</td><td>承認仕訳（APPROVAL）/ 支払仕訳（PAYMENT）</td><td>承認仕訳 = 承認時の費用計上。支払仕訳 = 立替払い分の未払金消込。仕訳作成モーダルには申請の状態に合うイベントのテンプレートだけが出ます</td></tr>
+    <tr><td>税処理</td><td>税抜経理（EXCLUSIVE）/ 税込経理（INCLUSIVE）</td><td>税抜経理 = 費用は税抜（NET）+ 仮払消費税（TAX）。税込経理 = 税込（GROSS）のみで、NET・TAX の行ルールは保存できません</td></tr>
+    <tr><td>計上日基準</td><td>承認日 / 明細日付の最大 / 提出日 / 本日（生成時に指定）</td><td>「本日」のときだけ仕訳作成時に計上日を入力できます。支払仕訳は本日固定です</td></tr>
+    <tr><td>伝票摘要テンプレート</td><td>プレースホルダ入り文字列</td><td><code>{report_no}</code> <code>{applicant_name}</code> <code>{department_name}</code> <code>{title}</code> <code>{entry_date}</code> <code>{total_amount}</code> を使えます（画面のチップをクリックすると挿入されます）</td></tr>
+    <tr><td>既定テンプレート</td><td>—</td><td>同じイベントの有効テンプレートで 1 件。仕訳作成時に初期選択されます</td></tr>
+    <tr><td>有効</td><td>—</td><td>オフにすると仕訳作成で選べません。このテンプレートで生成した仕訳が 1 件でもあると削除はできません（無効化を使います）</td></tr>
+  </tbody>
+</table>
+<h4>行ルール表・定義チェック・プレビュー・JSON</h4>
+<ul>
+  <li><strong>行ルール表</strong>は 1 行が 2 段です（上段: 貸借 / 科目決定 / 金額 / 集約、下段: 部門 / 税区分 / 相手先 / 行摘要 / フィルタ）。借方・貸方それぞれ 1 行以上が必要です。<span class="btn">行を追加</span>、「雛形の行を追加…」（借方 費用（税抜）/ 借方 仮払消費税 / 借方 費用（税込・内税）/ 借方 費用（税抜・明細ごと）/ 貸方 支払方法の貸方科目 / 借方 未払金の消込 / 貸方 固定科目 / 空の行）、「テンプレート全体を雛形から…」（J_STD / J_INC / J_LINE / J_PAY と同じ構成）が使えます。↑ ↓ で出力順を並べ替えます。</li>
+  <li><strong>フィルタ</strong>ボタン（「フィルタなし（全明細）」）を押すと、経費区分 / 支払方法 / 税区分 / 支払種別（支払方法の精算種別）で対象明細を絞るモーダルが開きます。</li>
+  <li><strong>定義チェック（入力のたびに実行）</strong>: エラー（保存不可）と警告（保存可）を表示します。代表的なエラーと警告は 8.6 節にまとめます。</li>
+  <li><strong>プレビュー（保存前）</strong>: 申請を選んで <span class="btn">プレビュー</span> を押すと、未保存の定義で仕訳行を生成します（保存はしません）。既定では承認済・仕訳済・支払済の申請が選べ、チェックで下書き・承認中なども含められます。右ペインに「生成できます（n 行・貸借一致）」または「貸借が一致しません」の判定、ページ下部の「プレビュー結果」に生成行（行 / ルール / 貸借 / 科目 / 部門 / 相手先 / 税区分 / 税計算 / 税額 / 借方 / 貸方 / 摘要 / 元明細）と合計が表示されます。</li>
+  <li><strong>JSON 入出力</strong>: ルート設計と同じく <span class="btn">現在の定義を表示</span> / <span class="btn">フォームへ反映</span> / <span class="btn">コピー</span> で定義を持ち運べます（64 KB まで）。</li>
+</ul>
+
+<h3 id="ch8-2">8.2 行ルールの各項目の意味</h3>
+<table>
+  <thead><tr><th>項目（JSON キー）</th><th>選択肢</th><th>既定</th><th>意味</th></tr></thead>
+  <tbody>
+    <tr><td>貸借（<code>side</code>）</td><td>借方 DR / 貸方 CR</td><td>必須</td><td>行の借方・貸方</td></tr>
+    <tr><td>科目決定（<code>account_source</code>）</td><td>固定科目 FIXED / 経費区分の科目 CATEGORY / 支払方法の貸方科目 PAYMENT_METHOD / 税区分の仮払消費税科目 TAX</td><td>必須</td><td>行の勘定科目をどこから取るか。FIXED は <code>account_code</code> で科目を指定します</td></tr>
+    <tr><td>金額（<code>amount_source</code>）</td><td>税込 GROSS / 税抜 NET / 消費税額 TAX</td><td>必須</td><td>対象明細の金額を合算します（GROSS = Σ金額、NET = Σ(金額 − 税額)、TAX = Σ税額）。<strong>税は再計算しません</strong></td></tr>
+    <tr><td>集約（<code>group_by</code>）</td><td>明細 LINE / 経費区分 CATEGORY / 支払方法 PAYMENT_METHOD / 税区分 TAX_CODE / 負担部門 DEPARTMENT / 申請 REPORT</td><td>申請</td><td>何を単位に 1 行にまとめるか。実際の集約単位は「実効グループキー」（8.3 節）になります</td></tr>
+    <tr><td>フィルタ（<code>filter</code>）</td><td>経費区分 / 支払方法 / 税区分 / 支払種別（REIMBURSE / EXTERNAL / NONE）の各配列</td><td>なし（全明細）</td><td>この行ルールの対象明細を絞ります。空なら全明細</td></tr>
+    <tr><td>部門（<code>department_source</code>）</td><td>申請部門 APPLICANT / 明細の負担部門 LINE / 固定 FIXED / なし NONE</td><td>申請部門</td><td>行の部門。固定は <code>department_id</code> で指定。集約が「負担部門」のときは「明細の負担部門」が必須です</td></tr>
+    <tr><td>税区分（<code>tax_code_source</code>）</td><td>明細の税区分 LINE / なし（対象外）NONE / 固定 FIXED</td><td>CATEGORY・TAX → 明細の税区分、PAYMENT_METHOD・FIXED → なし</td><td>行に付ける税区分。「明細の税区分」にすると税区分が混在した場合に自動で行が分かれます。固定は <code>tax_code</code> で指定</td></tr>
+    <tr><td>相手先（<code>partner_source</code>）</td><td>申請者 APPLICANT / 明細の支払先 PAYEE / なし NONE</td><td>PAYMENT_METHOD → 申請者、他 → なし</td><td>CSV の取引先列。「明細の支払先」は集約が「明細」のときだけ使えます</td></tr>
+    <tr><td>行摘要（<code>description_template</code>）</td><td>プレースホルダ入り文字列</td><td><code>{category_name}</code></td><td>伝票用のプレースホルダに加えて <code>{category_name}</code> <code>{payment_method_name}</code> <code>{line_description}</code> <code>{payee}</code> <code>{expense_date}</code> <code>{expense_date_range}</code> <code>{tax_code_name}</code> <code>{invoice_no}</code> <code>{line_count}</code> <code>{amount}</code> が使えます。未知のプレースホルダは保存時にエラーです</td></tr>
+  </tbody>
+</table>
+<p class="small">集約した行では、明細単位のプレースホルダはグループ内で値が 1 種類ならその値、複数なら先頭明細の値 + 「 他N件」（N は他の値の種類数）、空なら空文字になります。<code>{expense_date_range}</code> は「最小〜最大」（同日なら 1 つ）、<code>{line_count}</code> は集約した明細数、<code>{amount}</code> は行金額（3 桁区切り）です。</p>
+<h4>税計算区分と税額の付き方</h4>
+<table>
+  <thead><tr><th>行の金額</th><th>税区分</th><th>税計算区分</th><th>行の税額</th></tr></thead>
+  <tbody>
+    <tr><td>税抜 NET</td><td>あり</td><td>別記</td><td>0（仮払消費税の行が別にある）</td></tr>
+    <tr><td>税込 GROSS</td><td>あり</td><td>内税</td><td>グループの Σ税額</td></tr>
+    <tr><td>税込 GROSS / 消費税額 TAX</td><td>なし（対象外）</td><td>対象外</td><td>0</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch8-3">8.3 実効グループキーによる自動分割</h3>
+<p>行ルールは「集約」で指定した単位に加えて、<strong>科目・税区分・部門・相手先を決めるのに必要なキー</strong>を自動的に集約単位に加えます。これを実効グループキーと呼びます。</p>
+<table>
+  <thead><tr><th>設定</th><th>自動的に加わるキー</th></tr></thead>
+  <tbody>
+    <tr><td>科目決定 = 経費区分の科目</td><td>経費区分</td></tr>
+    <tr><td>科目決定 = 支払方法の貸方科目</td><td>支払方法</td></tr>
+    <tr><td>科目決定 = 税区分の仮払消費税科目</td><td>税区分</td></tr>
+    <tr><td>税区分 = 明細の税区分</td><td>税区分</td></tr>
+    <tr><td>部門 = 明細の負担部門</td><td>負担部門</td></tr>
+    <tr><td>相手先 = 明細の支払先</td><td>明細（1 明細 1 行）</td></tr>
+  </tbody>
+</table>
+<p>そのため「集約 = 申請」の貸方行でも、支払方法が混在していれば支払方法ごとに分かれ、「集約 = 経費区分」の費用行でも 10% と 8% が混在すれば税区分ごとに分かれます。金額はどの単位でも明細値の合算だけで求めるので、<strong>Σ税抜 + Σ消費税額 = Σ税込</strong> が常に成り立ち、貸借が崩れません。</p>
+
+<h4>数値例 1: J_STD × #2「展示会出張」（税区分は同じ）</h4>
+<figure>
+<svg viewBox="0 0 960 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="実効グループキーによる集約の例" font-family='system-ui,"Yu Gothic UI",Meiryo,sans-serif' font-size="12">
+  <defs>
+    <marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f5fa8"/></marker>
+    <marker id="d2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c77700"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="470" fill="#fff"/>
+  <text x="20" y="26" font-size="14" font-weight="bold" fill="#1f5fa8">申請の明細（税込・税額は明細ごとに切り捨て）</text>
+  <rect x="20" y="40" width="250" height="70" rx="8" fill="#e3edf9" stroke="#1f5fa8" stroke-width="2"/>
+  <text x="32" y="60" font-weight="bold">明細 1: 旅費交通費（6110）</text>
+  <text x="32" y="80">T10 / 立替払い / 税込 10,000</text>
+  <text x="32" y="98">税額 909 → 税抜 9,091</text>
+  <rect x="20" y="126" width="250" height="70" rx="8" fill="#e3edf9" stroke="#1f5fa8" stroke-width="2"/>
+  <text x="32" y="146" font-weight="bold">明細 2: 会議費（6140）</text>
+  <text x="32" y="166">T10 / 立替払い / 税込 5,000</text>
+  <text x="32" y="184">税額 454 → 税抜 4,546</text>
+  <text x="20" y="226" font-size="14" font-weight="bold" fill="#c77700">行ルール（J_STD）</text>
+  <rect x="20" y="240" width="250" height="58" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/>
+  <text x="32" y="260" font-weight="bold">行 1  借方 / 経費区分の科目 / 税抜</text>
+  <text x="32" y="278">集約: 経費区分（+ 税区分 = 実効キー）</text>
+  <rect x="20" y="308" width="250" height="58" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/>
+  <text x="32" y="328" font-weight="bold">行 2  借方 / 仮払消費税科目 / 消費税額</text>
+  <text x="32" y="346">集約: 税区分</text>
+  <rect x="20" y="376" width="250" height="58" rx="8" fill="#fdf1e2" stroke="#c77700" stroke-width="2"/>
+  <text x="32" y="396" font-weight="bold">行 3  貸方 / 支払方法の貸方科目 / 税込</text>
+  <text x="32" y="414">集約: 支払方法 / 相手先: 申請者</text>
+  <!-- groups -->
+  <text x="330" y="26" font-size="14" font-weight="bold" fill="#2e7d32">実効グループキーでまとめる</text>
+  <rect x="330" y="40" width="270" height="44" rx="6" fill="#e6f3e7" stroke="#2e7d32"/><text x="342" y="58" font-weight="bold">行 1 グループ (旅費交通費, T10)</text><text x="342" y="76">明細 1 → 税抜 9,091</text>
+  <rect x="330" y="96" width="270" height="44" rx="6" fill="#e6f3e7" stroke="#2e7d32"/><text x="342" y="114" font-weight="bold">行 1 グループ (会議費, T10)</text><text x="342" y="132">明細 2 → 税抜 4,546</text>
+  <rect x="330" y="176" width="270" height="44" rx="6" fill="#e6f3e7" stroke="#2e7d32"/><text x="342" y="194" font-weight="bold">行 2 グループ (T10)</text><text x="342" y="212">明細 1 + 明細 2 → 税額 909 + 454 = 1,363</text>
+  <rect x="330" y="256" width="270" height="44" rx="6" fill="#e6f3e7" stroke="#2e7d32"/><text x="342" y="274" font-weight="bold">行 3 グループ (立替払い)</text><text x="342" y="292">明細 1 + 明細 2 → 税込 10,000 + 5,000 = 15,000</text>
+  <!-- arrows lines -> groups -->
+  <line x1="270" y1="70" x2="328" y2="60" stroke="#1f5fa8" stroke-width="1.5" marker-end="url(#d1)"/>
+  <line x1="270" y1="160" x2="328" y2="118" stroke="#1f5fa8" stroke-width="1.5" marker-end="url(#d1)"/>
+  <line x1="270" y1="80" x2="328" y2="192" stroke="#1f5fa8" stroke-width="1.5" marker-end="url(#d1)"/>
+  <line x1="270" y1="170" x2="328" y2="200" stroke="#1f5fa8" stroke-width="1.5" marker-end="url(#d1)"/>
+  <line x1="270" y1="90" x2="328" y2="272" stroke="#1f5fa8" stroke-width="1.5" marker-end="url(#d1)"/>
+  <line x1="270" y1="180" x2="328" y2="280" stroke="#1f5fa8" stroke-width="1.5" marker-end="url(#d1)"/>
+  <!-- rules -> groups -->
+  <line x1="270" y1="262" x2="328" y2="84" stroke="#c77700" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#d2)"/>
+  <line x1="270" y1="330" x2="328" y2="216" stroke="#c77700" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#d2)"/>
+  <line x1="270" y1="398" x2="328" y2="296" stroke="#c77700" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#d2)"/>
+  <!-- output -->
+  <text x="650" y="26" font-size="14" font-weight="bold" fill="#1b2430">生成される仕訳（4 行）</text>
+  <rect x="650" y="40" width="290" height="30" rx="4" fill="#fff" stroke="#c8ced8"/><text x="660" y="60">借方 6110 旅費交通費</text><text x="930" y="60" text-anchor="end" font-weight="bold">9,091</text>
+  <rect x="650" y="96" width="290" height="30" rx="4" fill="#fff" stroke="#c8ced8"/><text x="660" y="116">借方 6140 会議費</text><text x="930" y="116" text-anchor="end" font-weight="bold">4,546</text>
+  <rect x="650" y="176" width="290" height="30" rx="4" fill="#fff" stroke="#c8ced8"/><text x="660" y="196">借方 1310 仮払消費税</text><text x="930" y="196" text-anchor="end" font-weight="bold">1,363</text>
+  <rect x="650" y="256" width="290" height="30" rx="4" fill="#fff" stroke="#c8ced8"/><text x="660" y="276">貸方 2110 未払金（相手先: 山田 花子）</text><text x="930" y="276" text-anchor="end" font-weight="bold">15,000</text>
+  <line x1="600" y1="55" x2="648" y2="55" stroke="#2e7d32" stroke-width="1.5" marker-end="url(#d1)"/>
+  <line x1="600" y1="111" x2="648" y2="111" stroke="#2e7d32" stroke-width="1.5" marker-end="url(#d1)"/>
+  <line x1="600" y1="191" x2="648" y2="191" stroke="#2e7d32" stroke-width="1.5" marker-end="url(#d1)"/>
+  <line x1="600" y1="271" x2="648" y2="271" stroke="#2e7d32" stroke-width="1.5" marker-end="url(#d1)"/>
+  <rect x="650" y="310" width="290" height="60" rx="6" fill="#f6f8fb" stroke="#c8ced8"/>
+  <text x="660" y="332">借方合計 9,091 + 4,546 + 1,363 = 15,000</text>
+  <text x="660" y="352">貸方合計 15,000 → 差額 0（一致）</text>
+  <text x="650" y="396" fill="#4b5563">合算値から税を計算し直す方式</text>
+  <text x="650" y="412" fill="#4b5563">（15,000 × 100 ÷ 110 = 13,636）は使いません。</text>
+  <text x="650" y="428" fill="#4b5563">明細ごとの税額をそのまま足すので</text>
+  <text x="650" y="444" fill="#4b5563">1 円のずれが出ません。</text>
+  <!-- legend -->
+  <line x1="20" y1="452" x2="60" y2="452" stroke="#1f5fa8" stroke-width="1.5" marker-end="url(#d1)"/><text x="66" y="456">明細がグループへ入る</text>
+  <line x1="220" y1="452" x2="260" y2="452" stroke="#c77700" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#d2)"/><text x="266" y="456">行ルールが作るグループ</text>
+  <line x1="440" y1="452" x2="480" y2="452" stroke="#2e7d32" stroke-width="1.5" marker-end="url(#d1)"/><text x="486" y="456">グループから仕訳行を出力</text>
+</svg>
+<figcaption>図 33: 実効グループキーによる集約（J_STD × #2「展示会出張」: 9,091 / 4,546 / 1,363 / 15,000）</figcaption>
+</figure>
+
+<h4>数値例 2: J_STD × #3「打合せ会議費」（税区分が混在）</h4>
+<p>同じ経費区分（会議費）でも税区分が T08 と T10 に分かれているため、行 1（集約 = 経費区分）は実効キー（経費区分, 税区分）で 2 行に、行 2（集約 = 税区分）も 2 行に分かれます。デモウォークスルー ③ のプレビューで確認できる 5 行です。</p>
+<table>
+  <thead><tr><th class="c">行</th><th class="c">ルール</th><th>貸借</th><th>科目</th><th>税区分</th><th>税計算</th><th class="num">金額</th><th>元明細</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td class="c">1</td><td>借方</td><td>6140 会議費</td><td>T08（8%）</td><td>別記</td><td class="num">3,000</td><td>明細 1（3,240 − 240）</td></tr>
+    <tr><td class="c">2</td><td class="c">1</td><td>借方</td><td>6140 会議費</td><td>T10（10%）</td><td>別記</td><td class="num">4,910</td><td>明細 2（5,400 − 490）</td></tr>
+    <tr><td class="c">3</td><td class="c">2</td><td>借方</td><td>1310 仮払消費税</td><td>T08（8%）</td><td>対象外</td><td class="num">240</td><td>明細 1</td></tr>
+    <tr><td class="c">4</td><td class="c">2</td><td>借方</td><td>1310 仮払消費税</td><td>T10（10%）</td><td>対象外</td><td class="num">490</td><td>明細 2</td></tr>
+    <tr><td class="c">5</td><td class="c">3</td><td>貸方</td><td>2110 未払金（相手先 山田 花子）</td><td>—</td><td>対象外</td><td class="num">8,640</td><td>明細 1, 2</td></tr>
+  </tbody>
+</table>
+<p class="small">借方合計 3,000 + 4,910 + 240 + 490 = 8,640 = 貸方合計。金額 0 になる行（例: 非課税明細の仮払消費税）は出力されません。</p>
+
+<h3 id="ch8-4">8.4 設計例</h3>
+<p>以下はデモに入っているテンプレートと、その応用例です（<code>filter</code> や既定値の項目は省略しています）。</p>
+
+<h4>例 1: 税抜経理（J_STD、承認仕訳の既定）</h4>
+<p>費用は経費区分ごとに税抜で計上し、仮払消費税を税区分ごとに別記します。貸方は支払方法の貸方科目（未払金など）に税込で、相手先は申請者です。</p>
+<pre><code>{ "code": "J_STD", "name": "標準（税抜経理）", "event": "APPROVAL", "tax_mode": "EXCLUSIVE",
+  "entry_date_source": "APPROVED_AT", "description_template": "経費精算 {report_no} {applicant_name}",
+  "lines_json": [
+    { "seq": 1, "side": "DR", "account_source": "CATEGORY", "amount_source": "NET", "group_by": "CATEGORY",
+      "department_source": "APPLICANT", "tax_code_source": "LINE", "partner_source": "NONE", "description_template": "{category_name}" },
+    { "seq": 2, "side": "DR", "account_source": "TAX", "amount_source": "TAX", "group_by": "TAX_CODE",
+      "department_source": "APPLICANT", "tax_code_source": "LINE", "partner_source": "NONE", "description_template": "仮払消費税 {tax_code_name}" },
+    { "seq": 3, "side": "CR", "account_source": "PAYMENT_METHOD", "amount_source": "GROSS", "group_by": "PAYMENT_METHOD",
+      "department_source": "APPLICANT", "tax_code_source": "NONE", "partner_source": "APPLICANT", "description_template": "{payment_method_name}" } ] }</code></pre>
+
+<h4>例 2: 税込経理（J_INC）</h4>
+<p>費用を税込のまま経費区分ごとに計上します（内税）。税処理を「税込経理」にすると NET / TAX の行は保存できません。費用行の税計算区分は「内税」、税額列に明細税額の合計が入ります。</p>
+<pre><code>{ "code": "J_INC", "name": "税込経理", "event": "APPROVAL", "tax_mode": "INCLUSIVE", "entry_date_source": "APPROVED_AT",
+  "lines_json": [
+    { "seq": 1, "side": "DR", "account_source": "CATEGORY", "amount_source": "GROSS", "group_by": "CATEGORY", "tax_code_source": "LINE" },
+    { "seq": 2, "side": "CR", "account_source": "PAYMENT_METHOD", "amount_source": "GROSS", "group_by": "PAYMENT_METHOD", "partner_source": "APPLICANT" } ] }</code></pre>
+
+<h4>例 3: 明細別（J_LINE）</h4>
+<p>明細 1 行ごとに費用行を起こし、負担部門と支払先を明細から引き継ぎます。貸方は「集約 = 申請」ですが、支払方法が混在すれば実効グループキーで自動的に分かれます。</p>
+<pre><code>{ "code": "J_LINE", "name": "明細別（税抜）", "event": "APPROVAL", "tax_mode": "EXCLUSIVE", "entry_date_source": "APPROVED_AT",
+  "lines_json": [
+    { "seq": 1, "side": "DR", "account_source": "CATEGORY", "amount_source": "NET", "group_by": "LINE",
+      "department_source": "LINE", "tax_code_source": "LINE", "partner_source": "PAYEE", "description_template": "{category_name} {payee} {line_description}" },
+    { "seq": 2, "side": "DR", "account_source": "TAX", "amount_source": "TAX", "group_by": "LINE", "department_source": "LINE", "tax_code_source": "LINE" },
+    { "seq": 3, "side": "CR", "account_source": "PAYMENT_METHOD", "amount_source": "GROSS", "group_by": "REPORT", "partner_source": "APPLICANT" } ] }</code></pre>
+
+<h4>例 4: 支払（J_PAY、支払仕訳の既定）</h4>
+<p>立替払い（精算種別 REIMBURSE）の明細だけをフィルタで対象にし、未払金を普通預金で消し込みます。両方の行に同じフィルタを付けることで、法人カード・仮払金精算の明細を含む申請でも貸借が一致します。</p>
+<pre><code>{ "code": "J_PAY", "name": "支払（振込）", "event": "PAYMENT", "tax_mode": "INCLUSIVE", "entry_date_source": "TODAY",
+  "description_template": "経費精算 支払 {report_no} {applicant_name}",
+  "lines_json": [
+    { "seq": 1, "side": "DR", "account_source": "PAYMENT_METHOD", "amount_source": "GROSS", "group_by": "PAYMENT_METHOD",
+      "filter": { "settlement_types": ["REIMBURSE"] }, "partner_source": "APPLICANT", "description_template": "{payment_method_name} 精算" },
+    { "seq": 2, "side": "CR", "account_source": "FIXED", "account_code": "1120", "amount_source": "GROSS", "group_by": "REPORT",
+      "filter": { "settlement_types": ["REIMBURSE"] }, "partner_source": "NONE", "description_template": "経費精算 振込" } ] }</code></pre>
+<p class="small">法人カード（2130 未払金（法人カード））の消込は、月次の引落時に会計ソフト側で行います（9 章）。</p>
+
+<h4>例 5: 部門別計上（負担部門で集約）</h4>
+<p>他部門負担の経費を負担部門ごとの行に分けたい場合は、費用行の集約を「負担部門」、部門を「明細の負担部門」にします（集約が負担部門のときは部門 = 明細の負担部門が必須です）。経費区分の科目を使うので、実効キーは（負担部門, 経費区分, 税区分）になります。</p>
+<pre><code>{ "seq": 1, "side": "DR", "account_source": "CATEGORY", "amount_source": "NET", "group_by": "DEPARTMENT",
+  "department_source": "LINE", "tax_code_source": "LINE", "description_template": "{category_name} {department_name}" }</code></pre>
+
+<h4>例 6: 法人カードの明細だけ別科目に計上する</h4>
+<p>支払種別（精算種別）のフィルタを使い、法人カード（EXTERNAL）の明細は固定科目（例: 6190 雑費を「カード経費」用に使う）に、それ以外は経費区分の科目に計上します。フィルタは互いに重ならず、かつ全明細をどちらかで拾うようにします。</p>
+<pre><code>"lines_json": [
+  { "seq": 1, "side": "DR", "account_source": "CATEGORY", "amount_source": "NET", "group_by": "CATEGORY",
+    "filter": { "settlement_types": ["REIMBURSE", "NONE"] }, "tax_code_source": "LINE" },
+  { "seq": 2, "side": "DR", "account_source": "FIXED", "account_code": "6190", "amount_source": "NET", "group_by": "REPORT",
+    "filter": { "settlement_types": ["EXTERNAL"] }, "tax_code_source": "LINE", "description_template": "法人カード経費 {category_name}" },
+  { "seq": 3, "side": "DR", "account_source": "TAX", "amount_source": "TAX", "group_by": "TAX_CODE", "tax_code_source": "LINE" },
+  { "seq": 4, "side": "CR", "account_source": "PAYMENT_METHOD", "amount_source": "GROSS", "group_by": "PAYMENT_METHOD", "partner_source": "APPLICANT" } ]</code></pre>
+<p class="small">確認: デモの #4「検証機材購入」（法人カードのみ）をプレビューすると 借方 6190 雑費 109,091 / 1310 仮払消費税 10,909 / 貸方 2130 未払金（法人カード）120,000 で差額 0 になります。法人カードと立替払いの明細が混在する申請では貸方が 2110 と 2130 の 2 行に分かれます。</p>
+<div class="note">この例では、定義チェックに「構造的に貸借不一致になります（filter settlement_types=[EXTERNAL]: NET 係数差 1 …）」の<strong>警告</strong>が 3 件出ます。構造検証はフィルタが同一の行群ごとに借方・貸方の係数を比べるため、借方だけにフィルタを付けた構成は判定できません（保存はできます）。実際の貸借はプレビューの差額で確認してください。</div>
+
+<h3 id="ch8-5">8.5 貸借不一致になったときの読み方</h3>
+<p>プレビューや仕訳作成で「貸借が一致しません」になったときは、次の情報が表示されます。</p>
+<table>
+  <thead><tr><th>表示</th><th>読み方</th></tr></thead>
+  <tbody>
+    <tr><td>メッセージ</td><td>「借方合計 13,637 と貸方合計 15,000 が一致しません（差額 1,363、貸方が大きい）」のように、差額とどちらが大きいかが示されます</td></tr>
+    <tr><td>ヒント</td><td>「借方側で採用行ルールが 0 件の明細: seq 2（DR 行ルールの filter を確認してください）」= どの行ルールにも拾われなかった明細がある。<br>「全明細が両側で採用されています。amount_source の組合せ（GROSS = NET + TAX）が DR と CR で揃っているか確認してください」= フィルタ漏れは無く、金額の種類（税抜 + 消費税額 と 税込）の組合せが左右で揃っていない</td></tr>
+    <tr><td>採用された行ルールが 0 件だった明細 seq</td><td>借方側・貸方側それぞれで拾われなかった明細番号。フィルタの直し先です</td></tr>
+    <tr><td>科目 × 税区分別の差額内訳</td><td>どの科目・税区分で差が出ているかの表。差額が 0 でない行が赤字になります</td></tr>
+    <tr><td>生成された行（保存されていません）と合計</td><td>そのときに作られた行と借方・貸方合計</td></tr>
+  </tbody>
+</table>
+<p>例: J_STD から仮払消費税の行（行 2）を外すと、借方は税抜の 13,637、貸方は税込の 15,000 となり、差額 1,363（= 消費税額）で「貸方が大きい」と表示されます。ヒントは「全明細が両側で採用されています…」になり、金額の種類の組合せを直す必要があると分かります。定義チェックでも「構造的に貸借不一致になります」の警告が事前に出ます。</p>
+
+<h3 id="ch8-6">8.6 保存時の検証（定義チェック）</h3>
+<table>
+  <thead><tr><th>種別</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>エラー（保存不可）</td><td>借方・貸方 各 1 行以上 / 選択肢外の値 / 固定科目・固定部門・固定税区分の未指定または無効 / 「明細の支払先」を集約 = 明細以外で使用 / 集約 = 負担部門なのに部門 ≠ 明細の負担部門 / 税込経理で NET・TAX や仮払消費税科目を使用 / 支払仕訳の計上日基準が本日以外 / 未知のプレースホルダ / JSON 64 KB 超</td></tr>
+    <tr><td>警告（保存可）</td><td>税抜経理なのに NET・TAX を使っていない / 仮払消費税科目の行の金額が消費税額でない / 支払仕訳で NET・TAX を使用 / 同じフィルタの行群で借方と貸方の金額構成（税抜・消費税額の係数）が揃わず「構造的に貸借不一致になります」/ イベントごとの有効な既定テンプレートが無くなる</td></tr>
+  </tbody>
+</table>
+<p>生成結果が 1 伝票 1,000 行を超える場合はプレビュー・作成ともエラーになります（集約を「明細」から「経費区分」などに見直します）。</p>
+</section>
+
+
+<!-- ===================================================== 9 ===================================================== -->
+<section id="ch9">
+<h2>9. 制約事項と運用上の注意</h2>
+<table>
+  <thead><tr><th>項目</th><th>内容と運用</th></tr></thead>
+  <tbody>
+    <tr><td>法人カードの消込</td><td>法人カード（精算種別 EXTERNAL）の明細は承認仕訳で 2130 未払金（法人カード）に計上するところまでを扱います。カード会社からの月次引落による消込は、締め日と明細合計がずれるため本システムでは行わず、<strong>会計ソフト側で 2130 を消し込む</strong>運用にしてください（申請単位で消込むと引落仕訳と二重計上になります）。</td></tr>
+    <tr><td>仮払金の差額精算</td><td>仮払金精算（ADV）は、費用額の分だけ 1320 仮払金を取り崩す用途のみです。仮払金の交付、余りの返金・不足分の追加支給といった差額精算は範囲外です（会計ソフト側または別手続きで処理します）。</td></tr>
+    <tr><td>Shift_JIS 非対応</td><td>CSV は UTF-8（BOM 付き）固定です。Shift_JIS（CP932）が必要な場合は Excel で開いて「名前を付けて保存」→「CSV (コンマ区切り)」で保存し直してください（5.9 節）。</td></tr>
+    <tr><td>交際費の飲食費基準</td><td>飲食費を交際費から除外する基準（1 人あたりの金額基準）は自動判定しません。経費区分マスタの運用で対応してください（例: 「会議費（飲食・1 人 1 万円以下）」の区分を追加し、摘要に人数を書く）。</td></tr>
+    <tr><td>領収書・証憑の添付</td><td>ファイル添付機能はありません。領収書は明細の支払先・インボイス登録番号・摘要で紐付け、原本は社内で保管してください。</td></tr>
+    <tr><td>まとめ払い・振込データ</td><td>支払仕訳は申請ごとに 1 伝票です。複数申請を合算した振込や振込データ（全銀形式など）の出力は将来拡張の対象です。</td></tr>
+    <tr><td>並列承認</td><td>ステップは直列のみです。「部門長と経理を同時に承認待ちにする」といった並列は将来拡張の対象です。</td></tr>
+    <tr><td>兼務（複数部門所属）</td><td>ユーザーの所属部門は 1 つです。申請部門・部門長の解決は所属部門を基準に行います。</td></tr>
+    <tr><td>通知</td><td>メール・チャット通知はありません。ダッシュボードの要対応・承認待ち件数、経理の仕訳待ち／支払待ち件数で代替してください。</td></tr>
+    <tr><td>ログインロック</td><td>5 分以内に 5 回失敗すると 5 分間ロックされます。ロックはメモリ上のみで、<strong>サーバを再起動すると解除</strong>されます（永続ロックではありません）。</td></tr>
+    <tr><td>画面幅</td><td>1,280px 幅で横スクロールなしに収まるよう設計しています。目安 1,024px 未満の幅では申請の明細グリッドが表内で横スクロールになります。</td></tr>
+    <tr><td>同時操作</td><td>複数のタブや利用者が同じ申請・仕訳を操作すると、後から操作した側に「他の操作で更新されています。再読込してください」が表示されます。再読込してから操作し直してください。</td></tr>
+    <tr><td>候補者の固定</td><td>承認者（候補者）は提出時点で固定されます。提出後に部門長を交代・委任を設定・ユーザーを無効化しても、承認中の申請の候補者は変わりません。進まなくなった申請は管理者の代理承認で処理します。</td></tr>
+    <tr><td>マスタの無効化</td><td>無効化したマスタは新しい申請・設定で選べなくなりますが、過去の申請・仕訳の表示は保持されます（名称はスナップショット）。有効なルート・テンプレートが参照しているマスタは無効化できません。</td></tr>
+    <tr><td>データのバックアップと持ち運び</td><td>データは <code>data/expense.db</code> 1 ファイルです。WAL 使用中は <code>-wal</code> / <code>-shm</code> が併存するため、<strong>稼働中に <code>expense.db</code> だけをコピーしないでください</strong>。持ち運びは 管理 &gt; 設定 &gt; バックアップ（稼働中でも整合したコピー）か、サーバ停止後のコピーで行います。他の PC へは <code>expense-workflow</code> フォルダ一式と <code>expense.db</code> を置き、<code>start.cmd</code> で起動します。</td></tr>
+    <tr><td>他 PC からの利用</td><td>既定は同一 PC からのみ接続できます。LAN 内の他 PC から使うには <code>config.json</code> の <code>host</code> と <code>allowedHosts</code> を変更し、必ずデモアカウントのパスワードを変更するか <code>demoMode=false</code> で運用します。HTTPS・多要素認証は備えていません（HTTPS が必要ならリバースプロキシ配下で <code>cookieSecure=true</code>）。</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ===================================================== 10 ===================================================== -->
+<section id="ch10">
+<h2>10. カスタマイズの手引き</h2>
+<p>ソースコードはすべて JavaScript（ES Modules）で、ビルド工程がありません。ファイルを編集してサーバを再起動する（画面側は再読込する）だけで反映されます。</p>
+
+<h3 id="ch10-1">10.1 ディレクトリ構成</h3>
+<pre><code>expense-workflow/
+  start.cmd                 ダブルクリック起動
+  reset.cmd                 デモデータ初期化（node server.js --reset-demo）
+  server.js                 エントリ（Node 版検査・HTTP サーバ・静的配信・API 登録・終了処理）
+  config.json               設定（省略可）
+  package.json              "type": "module" と scripts（start / test / reset）のみ。依存なし
+  src/
+    db.js                   DB オープン・tx() ヘルパ・マイグレーション・シード呼出
+    seed.js                 デモマスタ（部門・ユーザー・科目・税区分・区分・支払方法・ルート 4 本・テンプレート 4 本）
+    seed-samples.js         サンプル申請 12 件（services 経由で 作成 → 提出 → 承認 → 仕訳 を実行）
+    auth.js / router.js / util.js / refs.js
+    engines/approval.js     承認エンジン（純関数: ルート選択・候補者解決・ステップ実体化）
+    engines/journal.js      仕訳エンジン（純関数: テンプレート → 仕訳行・貸借検証）
+    services/*.js           業務ロジック（reports / approvals / journals / admin）
+    api/*.js                HTTP ハンドラ（auth / masters / dashboard / reports / approvals / journals / admin）
+  public/
+    index.html  styles.css  js/app.js  js/core/*.js  js/pages/*.js   画面（Vanilla JS の SPA）
+    js/shared/validators.mjs  ルート定義・テンプレート定義の検証のバレル（ブラウザとサーバで共用。
+      validate-route.mjs / validate-template.mjs を再エクスポート）
+  data/                     実行時生成（expense.db、backup-*.db）
+  tests/                    node --test 用テスト（unit + e2e）
+  tools/                    screenshot.mjs（ヘッドレス Edge で画面撮影）/ capture-docs.mjs（解説書用 28 枚を一括取得）/
+                            export-pdf.mjs（docs の HTML を PDF 化）。いずれも任意・追加パッケージ不要
+  docs/                     SPEC.md / 設計書.html / 解説書.html / img/（解説書の画面キャプチャ）/ test-result.txt / dev/（実装メモ）</code></pre>
+
+<h3 id="ch10-2">10.2 コードの読み方（層の役割）</h3>
+<table>
+  <thead><tr><th>層</th><th>場所</th><th>役割と約束</th></tr></thead>
+  <tbody>
+    <tr><td>エンジン（純関数）</td><td><code>src/engines/approval.js</code><br><code>src/engines/journal.js</code></td><td>DB や HTTP に依存しない純関数です。承認: <code>selectRoute()</code>（ルート選択）、<code>resolveManager()</code>（部門長解決）、<code>buildTasks()</code>（ステップ実体化 ①〜⑦）、<code>isAllModeComplete()</code>、<code>shouldSkipSameApprover()</code>。仕訳: <code>generateJournal()</code>、<code>effectiveGroupKeys()</code>、<code>resolveEntryDate()</code>。提出・プレビュー・ルートテスト・シード投入はすべて同じ関数を使います</td></tr>
+    <tr><td>サービス（業務ロジック）</td><td><code>src/services/*.js</code></td><td>トランザクション内で検証・状態遷移・監査ログ記録を行う同期関数です。例: <code>reports.submit()</code> / <code>withdraw()</code> / <code>cancel()</code> / <code>copy()</code> / <code>previewRoute()</code>、<code>approvals.act()</code>（承認・却下・差戻し・代理・委任）/ <code>inbox()</code> / <code>testRoute()</code>、<code>journals.preview()</code> / <code>generate()</code> / <code>update()</code> / <code>confirm()</code> / <code>cancel()</code> / <code>reverse()</code> / <code>exportCsv()</code>、<code>admin.*</code>（マスタ CRUD・設定・監査ログ・バックアップ）。第 1 引数は <code>ctx = { db, tx, user, ip, now }</code> です</td></tr>
+    <tr><td>API（薄いハンドラ）</td><td><code>src/api/*.js</code></td><td><code>register(router)</code> でパスと権限（<code>auth: 'user' | 'ACCOUNTING' | 'ADMIN'</code>）を宣言し、入力を取り出してサービスを呼ぶだけです。共通の Host 検査・CSRF・ボディ読取・監査（権限拒否）はルータが行います</td></tr>
+    <tr><td>共有バリデータ</td><td><code>public/js/shared/validate-route.mjs</code><br><code>public/js/shared/validate-template.mjs</code></td><td><code>validateRoute(route, masters)</code> / <code>validateTemplate(template, masters)</code>。ブラウザの「定義チェック」とサーバの保存時検証が同じコードを使います。戻り値は <code>{ ok, errors: [{path, message}], warnings: [...] }</code></td></tr>
+    <tr><td>画面</td><td><code>public/js/pages/*.js</code></td><td>画面ごとのモジュール（<code>routes</code> 配列に hash・タイトル・権限・<code>render</code> を持つ）。共通部品は <code>public/js/core/ui.js</code>（表・フォーム・モーダル・ステッパー・表示名辞書）、API 呼出は <code>core/api.js</code>、マスタキャッシュは <code>core/store.js</code> です。文字列は <code>textContent</code> で描画し、<code>innerHTML</code> や <code>style</code> 属性は使いません</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch10-3">10.3 よくある変更の当たり所</h3>
+<table>
+  <thead><tr><th>やりたいこと</th><th>方法・編集箇所</th></tr></thead>
+  <tbody>
+    <tr><td>経費区分・支払方法・税区分・勘定科目の追加</td><td>画面（管理メニュー）で行えます。コードの変更は不要です</td></tr>
+    <tr><td>承認ルート・仕訳テンプレートの追加</td><td>画面（管理 &gt; 承認ルート / 仕訳テンプレート）で行えます。JSON 入出力で他環境へ複製できます</td></tr>
+    <tr><td>ロールの追加</td><td>画面（管理 &gt; ロール）。ロール名の日本語表示は <code>public/js/core/ui.js</code> の <code>ROLE_NAMES</code>（既定 3 つ）に無ければマスタの名称が使われます</td></tr>
+    <tr><td>CSV の列を変える</td><td><code>src/services/journals.js</code> の <code>CSV_COLUMNS</code>（列名）と <code>exportCsv()</code> 内の行生成（<code>csvText(...)</code> の並び）を変更します。セルの引用・数式インジェクション対策は <code>src/util.js</code> の <code>csvText()</code> です。テスト <code>tests/journals-api.test.js</code> / <code>tests/e2e.test.js</code> の列数の検証も合わせて直します</td></tr>
+    <tr><td>承認者種別を追加する（例: 「申請者の上司ユーザー」）</td><td>① <code>src/engines/approval.js</code> の <code>APPROVER_TYPES</code> と <code>resolvePrincipals()</code>（種別ごとの候補解決。<code>buildTasks()</code> の ② で呼ばれます）に分岐を追加、② <code>public/js/shared/validate-route.mjs</code> の <code>validateRoute()</code> に <code>approver_ref</code> の検証を追加、③ <code>public/js/core/ui.js</code> の <code>APPROVER_TYPE</code> 辞書と <code>public/js/pages/admin-routes.js</code> の承認者（参照）の入力欄を追加、④ <code>tests/approval-engine.test.js</code> にテストを追加</td></tr>
+    <tr><td>仕訳の金額種別・集約単位を増やす</td><td><code>public/js/shared/validate-template.mjs</code> の列挙（<code>AMOUNT_SOURCES</code> / <code>GROUP_BYS</code> など）と <code>src/engines/journal.js</code> の <code>GROUP_KEYS</code> / <code>effectiveGroupKeys()</code> / <code>generateJournal()</code>、画面の辞書（<code>ui.js</code>）を変更します</td></tr>
+    <tr><td>画面の文言・列を変える</td><td><code>public/js/pages/*.js</code>（画面ごと）と <code>public/js/core/ui.js</code>（状態名などの辞書 <code>REPORT_STATUS</code> / <code>JOURNAL_STATUS</code> / <code>HISTORY_ACTION</code> …）。ボタン文言は全画面で統一されています</td></tr>
+    <tr><td>見た目を変える</td><td><code>public/styles.css</code>（1 ファイル）。画面側に <code>&lt;style&gt;</code> や <code>style=</code> 属性は書けません（CSP）</td></tr>
+    <tr><td>税額の丸め・年度</td><td>管理 &gt; 設定 で変更できます。計算式そのものは <code>src/util.js</code> の <code>calcTax()</code>（画面側は <code>public/js/pages/reports-common.js</code> の <code>calcTaxClient()</code> が同じ規則）</td></tr>
+    <tr><td>デモデータを変える</td><td><code>src/seed.js</code>（マスタ・ルート・テンプレート）と <code>src/seed-samples.js</code>（サンプル申請）。変更後は <code>reset.cmd</code> で再投入します。<code>tests/seed-samples.test.js</code> が件数などを固定しているので合わせて更新します</td></tr>
+    <tr><td>DB の列を追加する</td><td><code>src/db.js</code> のマイグレーション配列に SQL を追加します（<code>PRAGMA user_version</code> で版管理。既存 DB には次回起動時に適用）</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch10-4">10.4 テストの実行方法</h3>
+<pre><code>node --disable-warning=ExperimentalWarning --test "tests/**/*.test.js"</code></pre>
+<p>（<code>npm test</code> と同じです。）結果を保存する場合:</p>
+<pre><code>node --disable-warning=ExperimentalWarning --test "tests/**/*.test.js" --test-reporter=spec &gt; docs/test-result.txt 2&gt;&amp;1</code></pre>
+<ul>
+  <li>テストは一時ディレクトリに DB を作ってサーバをプロセス内で起動するため、<code>data/expense.db</code> には影響しません。稼働中のサーバを止める必要もありません。</li>
+  <li>内訳: <code>util</code> / <code>auth</code> / <code>approval-engine</code> / <code>journal-engine</code> の単体テスト、<code>reports-api</code> / <code>journals-api</code> / <code>admin-api</code> の API テスト、<code>seed-samples</code>（デモデータの再現）、<code>e2e</code>（デモウォークスルー ①〜⑤ + 409 / 403 / 代理承認 / 確定取消 / 反対仕訳 / CSV）、<code>frontend-pages</code>（画面モジュール）、<code>db-migration</code>、<code>server-cli</code>（Node 版検査のメッセージ・<code>--reset-demo</code>）。</li>
+  <li>2026-09-05 時点の結果（<code>docs/test-result.txt</code>）: tests 237 / pass 237 / fail 0。</li>
+</ul>
+</section>
+
+<!-- ===================================================== 11 ===================================================== -->
+<section id="ch11">
+<h2>11. トラブルシュート</h2>
+
+<h3 id="ch11-1">11.1 起動・環境</h3>
+<table>
+  <thead><tr><th>症状</th><th>対処</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Node のバージョン不足</strong>: 「Node.js v22.16 以上が必要です（現在: vXX）」と表示されて終了する（<code>node:sqlite</code> が使えない起動も同じメッセージ）</td><td>nodejs.org から v24 LTS をインストールし直します。複数版が入っている場合は <code>node -v</code> で使われる版を確認します</td></tr>
+    <tr><td><strong>ポート競合</strong>: 「ポート 8787 は使用中です。config.json の port を変更してください」</td><td>別のアプリ（または二重起動したこのアプリ）が 8787 を使っています。<code>config.json</code> の <code>port</code> を変更するか、<code>netstat -ano | findstr :8787</code> で PID を調べて該当プロセスを終了します</td></tr>
+    <tr><td><strong>start.cmd の SmartScreen 警告</strong>: 「Windows によって PC が保護されました」</td><td>ダウンロードしたフォルダの <code>.cmd</code> に付く警告です。「詳細情報」→「実行」で起動できます。内容は <code>node server.js</code> を呼ぶだけの 5 行です（1.3 節）。気になる場合はコマンドプロンプトから <code>node --disable-warning=ExperimentalWarning server.js</code> を直接実行します</td></tr>
+    <tr><td><strong>DB を初期化したい</strong></td><td>サーバを停止して <code>reset.cmd</code> を実行します（1.7 節）。手動で <code>data/expense.db</code>・<code>expense.db-wal</code>・<code>expense.db-shm</code> を削除して起動しても同じです</td></tr>
+    <tr><td><strong>ログインロック</strong>: 「ログイン試行が上限に達しました。N 分後に再試行してください」と表示され、入力欄の下に「ログイン失敗が続いたため一時的にロックされています。あと N 秒後に再試行できます。」の秒読みが出る（5 回目の失敗までは「ログインIDまたはパスワードが違います」、6 回目以降の試行でロック表示）</td><td>同じログインIDで 5 分以内に 5 回失敗すると 5 分間ロックされます。5 分待つか、<strong>サーバを再起動すると解除されます</strong>（ロックはメモリ上のみで永続化しません）</td></tr>
+    <tr><td><strong>CSV を Shift_JIS で欲しい</strong></td><td>出力は UTF-8（BOM 付き）固定で Excel ではそのまま開けます。Shift_JIS（CP932）が必要な会計ソフトへ渡す場合は、Excel で開いて「名前を付けて保存」→ 形式「CSV (コンマ区切り)」で保存し直します</td></tr>
+    <tr><td>画面が真っ白・レイアウトが崩れる</td><td>ブラウザのキャッシュを消して再読込します（<span class="kbd">Ctrl</span>+<span class="kbd">F5</span>）。<code>file://</code> で <code>index.html</code> を直接開くと動きません（必ず <code>http://localhost:8787</code> 経由）</td></tr>
+    <tr><td>ブラウザが自動で開かない</td><td>「ブラウザを自動起動できませんでした。手動で … を開いてください」と出た場合は、表示された URL を手動で開きます。<code>config.json</code> の <code>openBrowser</code> が <code>false</code> でも開きません</td></tr>
+    <tr><td>パスワードを忘れた</td><td><code>admin</code> が 管理 &gt; ユーザー &gt; パスワード初期化 を行います。<code>admin</code> 自身のパスワードを忘れて他に管理者がいない場合は、バックアップから復元するか、デモモードなら <code>reset.cmd</code> で初期化します（データは失われます）</td></tr>
+  </tbody>
+</table>
+
+<h3 id="ch11-2">11.2 画面のエラーメッセージ別の対処</h3>
+<table>
+  <thead><tr><th>コード</th><th>表示例</th><th>意味</th><th>対処</th></tr></thead>
+  <tbody>
+    <tr><td><code>STALE_VERSION</code></td><td>他の操作で更新されています。再読込してください</td><td>開いていた画面の情報が古い（別のタブ・他の利用者が先に保存・提出・承認した）</td><td>画面を再読込し、最新の状態を確認してから操作し直します</td></tr>
+    <tr><td><code>STATE_CHANGED</code></td><td>既にこのタスクを処理済みです（現在: 承認中、最終操作: 佐藤 一郎 承認 2026-09-05T…）。再読込してください / 申請の状態が変わっています（現在: …）。再読込してください / 委任元が既に処理済みです（現在: …）。再読込してください / 下書き以外の仕訳は編集できません（現在: 確定） / 出力済の仕訳は確定取消できません。反対仕訳を使ってください</td><td>その状態では行えない操作（承認済みのタスクを再度承認、確定済み仕訳の編集など）</td><td>再読込して現在の状態を確認します。仕訳は状態に応じて 確定取消 / 反対仕訳 を使い分けます（5.10 節）</td></tr>
+    <tr><td><code>NO_APPROVER</code></td><td>承認者が設定されていません（ステップ: 経理確認）。管理者に連絡してください</td><td>提出時にそのステップの候補者が 0 人で、「候補 0 人のとき = 提出エラー」の設定</td><td>管理者が 部門長（管理 &gt; 部門）や ロール保持者（管理 &gt; ユーザー）を設定するか、ルートのステップを「スキップ」に変えます。ルート編集の「テスト実行」で申請者を指定すると事前に確認できます</td></tr>
+    <tr><td><code>NO_ROUTE</code></td><td>適用できる承認ルートがありません</td><td>条件に一致する有効なルートも、有効な既定ルートも無い</td><td>管理者が 管理 &gt; 承認ルート で既定ルート（既定ルートのチェック）を 1 本有効にするか、条件を見直します</td></tr>
+    <tr><td><code>NO_DEPARTMENT</code></td><td>所属部門が設定されていないため提出できません。管理者に連絡してください</td><td>申請者の所属部門が未設定</td><td>管理者が 管理 &gt; ユーザー で所属部門を設定します</td></tr>
+    <tr><td><code>JOURNAL_UNBALANCED</code></td><td>プレビュー・仕訳作成: 借方合計 13,637 と貸方合計 15,000 が一致しません（差額 1,363、貸方が大きい）<br>下書きの確定: 借方合計 65000 と貸方合計 66000 が一致しません（差額 -1000）</td><td>テンプレートの行ルールの組合せ、または下書きの行編集で借方と貸方が合っていない</td><td>プレビューではヒント・内訳・生成行を見て管理者がテンプレートを直します（8.5 節）。下書きの確定では行の金額を直して差額を 0 にします</td></tr>
+    <tr><td><code>NO_TARGET_LINES</code></td><td>対象となる明細がありません（テンプレートの filter を確認してください）</td><td>行ルールのフィルタに該当する明細が無い</td><td>申請に合うテンプレートを選ぶか、テンプレートのフィルタを見直します</td></tr>
+    <tr><td><code>TAX_ACCOUNT_MISSING</code></td><td>税区分 T10 に仮払消費税科目が設定されていません（行ルール 2）</td><td>税抜経理の仮払消費税行で、税区分に仮払消費税科目が無い</td><td>管理者が 管理 &gt; 税区分 で仮払消費税科目を設定します</td></tr>
+    <tr><td><code>JOURNAL_DRAFT_EXISTS</code></td><td>この申請には下書きの仕訳（#3）があります。下書きを開くか破棄してください</td><td>同じ申請・同じ仕訳種別の下書きが既にある</td><td>「下書きを開く」で続きを編集するか、不要なら破棄してから作り直します</td></tr>
+    <tr><td><code>PAYMENT_EXISTS</code></td><td>支払仕訳 JE-2026-00004 が存在します。先に支払仕訳を取り消してください</td><td>支払仕訳が有効なまま承認仕訳を取り消そうとした</td><td>先に支払仕訳を確定取消（または反対仕訳）してから承認仕訳を取り消します</td></tr>
+    <tr><td><code>IN_USE</code></td><td>部門「営業部」は使用中のため削除できません（ユーザー（所属部門） 2 件 …）。参照がある間は削除できません。使用を止める場合は無効化（is_active=0）してください / …精算種別を変更できません。精算種別を変える場合はこの支払方法を無効化し、新しい支払方法を作成してください</td><td>他のデータや有効なルート・テンプレートから参照されている</td><td>削除ではなく無効化を使います。有効なルート・テンプレートが参照している場合は、先にそちらを修正または無効化します。支払方法の精算種別は無効化して新規作成で対応します</td></tr>
+    <tr><td><code>LAST_ADMIN</code></td><td>最後の有効な管理者のため、無効化や ADMIN ロールの解除はできません / 自分自身を無効化することはできません</td><td>管理者が 0 人になる操作</td><td>別のユーザーに ADMIN ロールを付けてから操作します</td></tr>
+    <tr><td><code>SELF_APPROVAL_FORBIDDEN</code></td><td>申請者本人を被代理者に指定することはできません / 自分の申請に対して代理承認はできません</td><td>代理承認で申請者本人を被代理者に選んだ、または管理者自身の申請を代理承認しようとした</td><td>他の候補者を被代理者に選びます。管理者自身の申請は他の承認者が処理します</td></tr>
+    <tr><td><code>TAX_CODE_OUT_OF_PERIOD</code></td><td>税区分の有効期間外の明細があります（該当明細の税区分欄に「税区分「課税仕入10%（適格なし・80%控除）」は日付 2026-10-05 には適用できません（有効期間: —〜2026-09-30）」）</td><td>明細日付が税区分の有効期間外</td><td>明細の税区分を期間に合うもの（例: T10N50）に変えます。「適格請求書あり」を外し直すと日付に合う税区分が提案されます</td></tr>
+    <tr><td><code>LOCKED</code></td><td>ログイン試行が上限に達しました。N 分後に再試行してください</td><td>ログイン失敗が 5 分以内に 5 回</td><td>5 分待つか、サーバを再起動します</td></tr>
+    <tr><td><code>FORBIDDEN</code></td><td>この操作を行う権限がありません / この申請を閲覧する権限がありません / このタスクの候補者ではありません（ロール不足の画面を直接開いたときは「権限がありません」）</td><td>ロールや本人以外の操作、他人の下書きの参照など</td><td>必要なロールの付与を管理者に依頼します（権限のない操作は監査ログに ACCESS_DENIED として記録されます）</td></tr>
+    <tr><td><code>VALIDATION</code></td><td>入力内容に誤りがあります（項目の下に赤字）</td><td>必須欠落・形式・範囲・無効化されたマスタの選択など</td><td>赤字の項目を修正します。「（無効）」と表示された選択肢は別の値に変更します</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ===================================================== 12 ===================================================== -->
+<section id="ch12">
+<h2>12. 用語集</h2>
+<table>
+  <thead><tr><th>用語</th><th>定義</th></tr></thead>
+  <tbody>
+    <tr><td>申請（経費申請）</td><td>経費精算の 1 件。画面表記は「申請」。番号は申請番号（<code>EXP-{年度}-{5 桁}</code>）で、初回提出時に採番されます</td></tr>
+    <tr><td>明細</td><td>申請の中の 1 行。1 領収書 = 1 明細を基本とします。日付・経費区分・支払方法・税区分・金額（税込）・税額・負担部門・適格請求書・支払先・摘要・インボイス登録番号を持ちます</td></tr>
+    <tr><td>承認ルート</td><td>適用条件とステップ列の定義。提出時に優先度順に評価され、一致した最初のルート（無ければ既定ルート）が採用されます</td></tr>
+    <tr><td>ステップ / タスク</td><td>ステップはルート定義上の 1 段。タスクは提出時にステップから実体化された承認の単位（round ごと）。ステッパーはタスクを表示します</td></tr>
+    <tr><td>候補者</td><td>タスクの承認権を持つユーザー。委任先を含みます。提出時点で固定（スナップショット）されます</td></tr>
+    <tr><td>round（提出回数）</td><td>提出の回数。差戻し・取下げ後の再提出で +1 され、画面では「第 n 回」「提出回数 n 回」と表示されます</td></tr>
+    <tr><td>承認中 / 承認待ち</td><td>同じ状態（PENDING）。申請者から見た表示は「承認中」、承認者画面のタブ名は「承認待ち」です</td></tr>
+    <tr><td>ANY / ALL（完了条件）</td><td>ANY = 候補者のいずれか 1 人の承認で完了。ALL = 有効な候補者（委任先を除く）全員の承認で完了（全員承認）</td></tr>
+    <tr><td>ESCALATE</td><td>ステップの「本人が候補のとき」の設定の 1 つ。申請者本人を除外し、上位部門の部門長を候補にします</td></tr>
+    <tr><td>スキップ理由</td><td>金額基準未満 / 申請者本人のため / 候補者なし / 前ステップと同一承認者 の 4 種類</td></tr>
+    <tr><td>代理承認</td><td>管理者（ADMIN）が候補者に代わって行う承認・却下・差戻し。被代理者とコメントが必須で、履歴には「被代理者（代理: 管理者）」と記録されます</td></tr>
+    <tr><td>委任</td><td>期間を区切って自分の承認権を他者にも与える設定（管理者がユーザーに設定）。期間中に提出された申請で委任先も候補者になります</td></tr>
+    <tr><td>承認仕訳 / 支払仕訳</td><td>承認仕訳（APPROVAL）= 承認時の費用計上の仕訳。支払仕訳（PAYMENT）= 立替払い分の未払金を普通預金で消し込む仕訳</td></tr>
+    <tr><td>仕訳テンプレート</td><td>仕訳の作り方の定義（イベント・税処理・計上日基準・伝票摘要・行ルール）</td></tr>
+    <tr><td>行ルール</td><td>テンプレートの 1 行分の規則（貸借・科目決定・金額・集約・フィルタ・部門・税区分・相手先・行摘要）</td></tr>
+    <tr><td>実効グループキー</td><td>行ルールの「集約」に、科目・税区分・部門・相手先の決定に必要なキーを加えた、実際の集約単位</td></tr>
+    <tr><td>GROSS / NET / TAX</td><td>税込 / 税抜 / 消費税額。いずれも明細値の合算で求め、税を再計算しません</td></tr>
+    <tr><td>仕訳番号</td><td><code>JE-{年度}-{5 桁}</code>。仕訳の確定時に採番されます（下書きは「(下書き #id)」）</td></tr>
+    <tr><td>確定取消 / 反対仕訳</td><td>確定取消 = CSV 未出力の確定仕訳を「取消」にする操作（番号は保持）。反対仕訳 = CSV 出力済の仕訳を、借方・貸方を反転した新しい仕訳で打ち消す操作</td></tr>
+    <tr><td>支払要否</td><td>立替払い（精算種別 REIMBURSE）の明細が 1 件以上ある申請 = 支払仕訳が必要。無い申請は承認仕訳の確定と同時に支払済になります</td></tr>
+    <tr><td>精算種別</td><td>支払方法の属性。REIMBURSE（立替払い・本人へ振込）/ EXTERNAL（外部決済。法人カード等）/ NONE（支払不要。仮払金精算等）</td></tr>
+    <tr><td>別記 / 内税 / 対象外</td><td>CSV の税計算区分。税抜経理の費用行 / 税込経理の費用行 / 負債・資産・仮払消費税の行</td></tr>
+    <tr><td>経過措置の税区分</td><td>適格請求書が無い課税仕入に適用する、控除割合 80% または 50% の税区分（有効期間付き）</td></tr>
+    <tr><td>スナップショット</td><td>後からマスタや定義を変えても変わらないように、提出時・確定時の値を保存したもの（ルート定義、候補者、仕訳行の科目名・部門名・相手先名）</td></tr>
+    <tr><td>監査ログ</td><td>誰が・いつ・何をしたかの追記専用の記録。ログイン、申請、承認、仕訳、マスタ、設定、バックアップ、権限拒否を含みます</td></tr>
+  </tbody>
+</table>
+<p class="small">本書の記述は SPEC v1.3 と 2026-09-05 時点のソースコードに基づいています。仕様の正は <code>docs/SPEC.md</code> です。</p>
+</section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Visual Studio / Git で扱わないもの
+# ===== OS・エディタ =====
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+*.lnk
+.idea/
+.vscode/
+*.swp
+# ===== Node =====
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.npm/
+.env
+.env.local
+# ===== このプロジェクト固有 =====
+data/*.db
+data/*.db-shm
+data/*.db-wal
