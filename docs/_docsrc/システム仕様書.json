@@ -1,0 +1,4914 @@
+{
+ "system": "経費精算ワークフロー",
+ "doc": "システム仕様書",
+ "subtitle": "ローカル PC で「経費申請 → 承認 → 仕訳作成 → CSV 出力」までを完結させる Web アプリケーション",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "経費精算ワークフロー（expense-workflow）v1.0.0（package.json）／SPEC v1.3／DB user_version=2"
+  ],
+  [
+   "動作環境",
+   "Windows 11、Node.js v22.16 以上（本 PC は v24.18.0）、依存パッケージなし"
+  ]
+ ],
+ "history": [
+  [
+   "第 1.0 版",
+   "2026-10-25",
+   "初版"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的",
+     "break": false,
+     "blocks": [
+      {
+       "p": "本システムは、Windows 11 のローカル PC 上で「経費申請 → 承認 → 仕訳作成 → CSV 出力」までを完結させる経費精算ワークフローである。承認フロー（承認ルート）と複合仕訳（仕訳テンプレート）を管理画面から自由に設計できること、ログインしたアカウントごとに自分の申請状況と承認対象を確認できることを主要な要件とする。"
+      }
+     ]
+    },
+    {
+     "title": "対象業務と利用者",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "利用者（ロール）",
+         "主な業務"
+        ],
+        "rows": [
+         [
+          "申請者（全員）",
+          "経費申請の作成・編集・提出・取下げ・取消・複製、自分の申請状況の確認"
+         ],
+         [
+          "承認者（承認ルートで決まる）",
+          "候補者になった承認タスクの承認・却下・差戻し。部門長は部門マスタの部門長で表す（ロールではない）"
+         ],
+         [
+          "経理（ACCOUNTING）",
+          "提出済み申請の閲覧、仕訳の生成・編集・確定・確定取消・反対仕訳、CSV 出力"
+         ],
+         [
+          "役員（EXECUTIVE）",
+          "承認ステップの対象（ロール指定）としてのみ使用"
+         ],
+         [
+          "管理者（ADMIN）",
+          "全マスタ保守、承認ルート・仕訳テンプレート設計、監査ログ、代理承認、パスワード初期化、設定、バックアップ"
+         ]
+        ],
+        "widths": [
+         "50mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "範囲",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "rows": [
+         [
+          "対象",
+          "ログイン・セッション、申請（作成／編集／提出／取下げ／取消／複製／削除）、承認（承認・却下・差戻し・委任・代理承認）、承認ルート設計とテスト実行、仕訳テンプレート設計とプレビュー、承認仕訳・支払仕訳の生成／行編集／確定／確定取消／反対仕訳、CSV 出力、マスタ管理、監査ログ、設定、バックアップ、デモデータ投入"
+         ],
+         [
+          "対象外",
+          "領収書・証憑の添付、まとめ払い（複数申請の合算振込・振込データ出力）、法人カードの月次引落消込、仮払金の交付・差額精算、異種承認者の並列承認、兼務（複数部門所属）、Shift_JIS CSV、補助科目、HTTPS・多要素認証、メール等の通知"
+         ]
+        ],
+        "widths": [
+         "25mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "前提",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "サーバ・DB・ブラウザが同一 PC で動作する。外部 CDN・Web フォント・外部 API を参照しない（オフライン動作）。",
+        "Node.js 標準モジュール（node:http / node:sqlite / node:crypto / node:fs / node:path / node:child_process）だけで実装し、package.json に依存を持たない。",
+        "単一の SQLite ファイル（data/expense.db、WAL モード）にすべてのデータを保存する。",
+        "server.js 冒頭で TZ=Asia/Tokyo とし、日時は YYYY-MM-DDTHH:mm:ss+09:00、日付は YYYY-MM-DD、金額はすべて整数（円）で扱う。",
+        "仕様の正は docs/SPEC.md（v1.3）。本書はソースコード（server.js・src・public・tests）から確認した事実で構成する。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "break": false,
+     "blocks": [
+      {
+       "diagram": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 900 380\" width=\"900\" height=\"380\" font-family=\"Yu Gothic UI, Meiryo, sans-serif\" font-size=\"13\">\n<defs><marker id=\"a\" markerWidth=\"8\" markerHeight=\"8\" refX=\"7\" refY=\"4\" orient=\"auto\"><path d=\"M0,0 L8,4 L0,8 z\" fill=\"#52606d\"/></marker></defs>\n<style>.f{fill:#eef3fa;stroke:#4a6fa5}.s{fill:#eef7f1;stroke:#3f8f6b}.d{fill:#fbf3e6;stroke:#b07d2a}.l{stroke:#52606d;stroke-width:1.3;fill:none;marker-end:url(#a)}.t{fill:#1f2933}.m{fill:#52606d;font-size:11px}</style>\n<rect x=\"15\" y=\"20\" width=\"250\" height=\"340\" rx=\"8\" fill=\"#f7f9fc\" stroke=\"#9aa5b1\"/><text x=\"140\" y=\"42\" text-anchor=\"middle\" class=\"t\" font-weight=\"bold\">ブラウザ（Edge / Chrome）</text>\n<rect x=\"35\" y=\"60\" width=\"210\" height=\"60\" rx=\"6\" class=\"f\"/><text x=\"140\" y=\"84\" text-anchor=\"middle\" class=\"t\">public/index.html + styles.css</text><text x=\"140\" y=\"102\" text-anchor=\"middle\" class=\"m\">CSP: script-src 'self'</text>\n<rect x=\"35\" y=\"135\" width=\"210\" height=\"80\" rx=\"6\" class=\"f\"/><text x=\"140\" y=\"157\" text-anchor=\"middle\" class=\"t\">js/app.js（hash ルーター）</text><text x=\"140\" y=\"175\" text-anchor=\"middle\" class=\"m\">core/: api・router・store・ui</text><text x=\"140\" y=\"192\" text-anchor=\"middle\" class=\"m\">pages/*.js（22 ファイル）</text>\n<rect x=\"35\" y=\"230\" width=\"210\" height=\"55\" rx=\"6\" class=\"f\"/><text x=\"140\" y=\"253\" text-anchor=\"middle\" class=\"t\">js/shared/validate-*.mjs</text><text x=\"140\" y=\"271\" text-anchor=\"middle\" class=\"m\">ルート・テンプレート検証（共用）</text>\n<text x=\"140\" y=\"315\" text-anchor=\"middle\" class=\"m\">fetch /api/*（JSON・Cookie）</text><text x=\"140\" y=\"332\" text-anchor=\"middle\" class=\"m\">X-Requested-With: fetch</text>\n<rect x=\"320\" y=\"20\" width=\"400\" height=\"340\" rx=\"8\" fill=\"#f7fbf8\" stroke=\"#9aa5b1\"/><text x=\"520\" y=\"42\" text-anchor=\"middle\" class=\"t\" font-weight=\"bold\">Node.js プロセス（server.js、127.0.0.1:8787）</text>\n<rect x=\"340\" y=\"60\" width=\"360\" height=\"45\" rx=\"6\" class=\"s\"/><text x=\"520\" y=\"80\" text-anchor=\"middle\" class=\"t\">HTTP サーバ・静的配信・セキュリティヘッダ</text><text x=\"520\" y=\"97\" text-anchor=\"middle\" class=\"m\">Host 検証・CSRF 検査・ボディ読取（src/router.js）</text>\n<rect x=\"340\" y=\"115\" width=\"360\" height=\"40\" rx=\"6\" class=\"s\"/><text x=\"520\" y=\"140\" text-anchor=\"middle\" class=\"t\">src/api/*.js（7 ファイル・API ハンドラ）</text>\n<rect x=\"340\" y=\"165\" width=\"360\" height=\"45\" rx=\"6\" class=\"s\"/><text x=\"520\" y=\"185\" text-anchor=\"middle\" class=\"t\">src/services/*.js（reports・approvals・journals・admin）</text><text x=\"520\" y=\"202\" text-anchor=\"middle\" class=\"m\">トランザクション・状態遷移・監査ログ</text>\n<rect x=\"340\" y=\"220\" width=\"175\" height=\"50\" rx=\"6\" class=\"s\"/><text x=\"427\" y=\"242\" text-anchor=\"middle\" class=\"t\">engines/approval.js</text><text x=\"427\" y=\"259\" text-anchor=\"middle\" class=\"m\">承認エンジン（純関数）</text>\n<rect x=\"525\" y=\"220\" width=\"175\" height=\"50\" rx=\"6\" class=\"s\"/><text x=\"612\" y=\"242\" text-anchor=\"middle\" class=\"t\">engines/journal.js</text><text x=\"612\" y=\"259\" text-anchor=\"middle\" class=\"m\">仕訳エンジン（純関数）</text>\n<rect x=\"340\" y=\"280\" width=\"360\" height=\"60\" rx=\"6\" class=\"s\"/><text x=\"520\" y=\"302\" text-anchor=\"middle\" class=\"t\">src/db.js・auth.js・util.js・refs.js・seed*.js</text><text x=\"520\" y=\"320\" text-anchor=\"middle\" class=\"m\">node:sqlite（同期）・scrypt・採番・CSV・マイグレーション</text>\n<rect x=\"770\" y=\"120\" width=\"115\" height=\"140\" rx=\"8\" class=\"d\"/><text x=\"827\" y=\"160\" text-anchor=\"middle\" class=\"t\">SQLite</text><text x=\"827\" y=\"180\" text-anchor=\"middle\" class=\"m\">data/expense.db</text><text x=\"827\" y=\"198\" text-anchor=\"middle\" class=\"m\">WAL・21 テーブル</text><text x=\"827\" y=\"216\" text-anchor=\"middle\" class=\"m\">backup-*.db</text>\n<line x1=\"245\" y1=\"300\" x2=\"338\" y2=\"82\" class=\"l\"/><line x1=\"700\" y1=\"310\" x2=\"768\" y2=\"200\" class=\"l\"/>\n</svg>",
+       "cap": "システム構成",
+       "desc": "ブラウザ上の SPA が /api/* を JSON で呼び出し、同一 Node.js プロセス内のルーター → API ハンドラ → サービス → 純関数エンジンの順に処理して、単一の SQLite ファイルへ読み書きする。静的ファイルも同じプロセスが配信する。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタックと版",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "技術",
+         "版・備考"
+        ],
+        "rows": [
+         [
+          "ランタイム",
+          "Node.js",
+          "v22.16 以上（package.json engines >=22.16）。本 PC は v24.18.0"
+         ],
+         [
+          "HTTP",
+          "node:http",
+          "自前ルーター（src/router.js）"
+         ],
+         [
+          "DB",
+          "node:sqlite（DatabaseSync、同期 API）",
+          "SQLite、WAL、user_version=2"
+         ],
+         [
+          "暗号",
+          "node:crypto",
+          "scrypt（N=16384, r=8, p=1, 64 byte）、randomBytes、sha256"
+         ],
+         [
+          "画面",
+          "Vanilla JavaScript（ES Modules）SPA",
+          "フレームワーク・ビルドなし、hash ルーティング"
+         ],
+         [
+          "テスト",
+          "node --test",
+          "外部パッケージなし。237 テスト"
+         ],
+         [
+          "補助ツール",
+          "Microsoft Edge（ヘッドレス）+ DevTools Protocol",
+          "tools/ の画面撮影・PDF 化（任意）"
+         ],
+         [
+          "アプリ版",
+          "package.json version",
+          "1.0.0（\"type\": \"module\"）"
+         ]
+        ],
+        "widths": [
+         "28mm",
+         "65mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "動作環境",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "内容"
+        ],
+        "rows": [
+         [
+          "OS",
+          "Windows 11（Node.js が動作すれば Windows 10 も可）"
+         ],
+         [
+          "ブラウザ",
+          "Microsoft Edge / Google Chrome（幅 1,280px 基準）"
+         ],
+         [
+          "待受",
+          "127.0.0.1:8787（設定で変更可）"
+         ],
+         [
+          "ディスク",
+          "data/ に DB とバックアップを保存"
+         ]
+        ],
+        "widths": [
+         "30mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "フォルダー構成",
+     "break": false,
+     "blocks": [
+      {
+       "code": "expense-workflow/\n  start.cmd / reset.cmd     起動 / デモ初期化（chcp 65001 → node ... server.js [--reset-demo] → pause）\n  server.js                 エントリ（Node 版検査・設定・DB 初期化・API 登録・HTTP・静的配信・終了処理）\n  config.json               設定（省略可）\n  package.json              type=module、engines、scripts（start / test / reset）\n  src/\n    db.js  auth.js  router.js  util.js  refs.js  seed.js  seed-samples.js\n    engines/approval.js  engines/journal.js\n    services/reports.js  approvals.js  journals.js  admin.js\n    api/auth.js  masters.js  dashboard.js  reports.js  approvals.js  journals.js  admin.js\n  public/\n    index.html  styles.css\n    js/app.js  js/core/{api,router,store,ui}.js  js/pages/*.js（22 ファイル）\n    js/shared/validators.mjs  validate-route.mjs  validate-template.mjs\n  tests/       12 本の *.test.js + helpers.js + frontend-dom.js\n  tools/       screenshot.mjs  capture-docs.mjs  export-pdf.mjs\n  data/        expense.db（-wal / -shm）、backup-*.db（実行時生成）\n  docs/        SPEC.md  設計書  解説書  機能説明書  システム仕様書  test-result.txt  img/  dev/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能 ID",
+         "機能",
+         "概要"
+        ],
+        "rows": [
+         [
+          "F-01",
+          "ログイン・ログアウト",
+          "ID / パスワード認証、Cookie セッション、ログインロック"
+         ],
+         [
+          "F-02",
+          "パスワード変更",
+          "本人による変更、初期パスワード時の変更強制"
+         ],
+         [
+          "F-03",
+          "ダッシュボード",
+          "要対応・状態別件数・承認待ち件数・最近の申請・経理件数"
+         ],
+         [
+          "F-04",
+          "申請の作成・編集・削除",
+          "ヘッダと明細の保存、税額自動計算、経過措置税区分の提案"
+         ],
+         [
+          "F-05",
+          "承認ルートのプレビュー",
+          "提出前に採用ルートと候補者を表示"
+         ],
+         [
+          "F-06",
+          "提出・再提出",
+          "申請部門確定・ルート選択・タスク実体化・採番"
+         ],
+         [
+          "F-07",
+          "取下げ・取消・複製",
+          "申請者による状態変更と再申請"
+         ],
+         [
+          "F-08",
+          "申請一覧・詳細",
+          "絞り込み、ステッパー・履歴・仕訳の表示、閲覧権限判定"
+         ],
+         [
+          "F-09",
+          "承認・却下・差戻し",
+          "候補者の操作、ANY / ALL 判定、次ステップへの進行"
+         ],
+         [
+          "F-10",
+          "委任・代理承認",
+          "提出時スナップショットの委任、管理者の代理処理"
+         ],
+         [
+          "F-11",
+          "承認待ち・処理済一覧",
+          "自分の承認対象と処理履歴"
+         ],
+         [
+          "F-12",
+          "仕訳待ち・支払待ち",
+          "仕訳対象申請の抽出"
+         ],
+         [
+          "F-13",
+          "仕訳プレビュー・生成",
+          "テンプレートから仕訳行を生成（下書き保存）"
+         ],
+         [
+          "F-14",
+          "仕訳の行編集・確定・破棄",
+          "下書き編集、貸借検証、採番、申請状態の遷移"
+         ],
+         [
+          "F-15",
+          "確定取消・反対仕訳",
+          "訂正と申請状態の巻き戻し"
+         ],
+         [
+          "F-16",
+          "仕訳一覧・CSV 出力",
+          "絞り込み、20 列 CSV、出力済への更新"
+         ],
+         [
+          "F-17",
+          "マスタ管理",
+          "ユーザー・部門・勘定科目・税区分・経費区分・支払方法・ロールの CRUD、使用中検査"
+         ],
+         [
+          "F-18",
+          "承認ルート設計・テスト実行",
+          "定義編集、検証、未保存定義の評価"
+         ],
+         [
+          "F-19",
+          "仕訳テンプレート設計・プレビュー",
+          "行ルール編集、検証、未保存定義の生成"
+         ],
+         [
+          "F-20",
+          "進行中タスク",
+          "PENDING タスク一覧と代理処理の入口"
+         ],
+         [
+          "F-21",
+          "監査ログ",
+          "追記専用の操作記録と検索"
+         ],
+         [
+          "F-22",
+          "設定・バックアップ",
+          "アプリ設定 5 項目、VACUUM INTO によるバックアップ"
+         ],
+         [
+          "F-23",
+          "デモデータ投入・初期化",
+          "マスタとサンプル申請 12 件、--reset-demo"
+         ]
+        ],
+        "widths": [
+         "18mm",
+         "55mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "認証・ダッシュボード（F-01〜F-03）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能",
+         "入力",
+         "処理",
+         "出力・例外"
+        ],
+        "rows": [
+         [
+          "F-01 ログイン",
+          "login_id, password",
+          "ロック中なら scrypt を行わず 429。利用者が無い／無効でもダミーハッシュで照合して時間を揃える。成功時は受信 Cookie のセッションを削除して新規発行（固定化対策）",
+          "{user, session_id} と Set-Cookie: ewf_session。失敗は 401「ログインIDまたはパスワードが違います」、50 文字超は 422、ロックは 429 LOCKED"
+         ],
+         [
+          "F-01 ログアウト",
+          "—",
+          "セッション行を削除し Cookie を破棄",
+          "204"
+         ],
+         [
+          "F-02 パスワード変更",
+          "current_password, new_password",
+          "現在値照合（誤りはロックカウンタ共用）、ポリシー検査、ハッシュ更新、他セッション全削除",
+          "422 WRONG_PASSWORD / VALIDATION"
+         ],
+         [
+          "F-03 ダッシュボード",
+          "—",
+          "自分の申請の状態別件数・要対応・最近 5 件、承認待ち件数、経理ロールなら仕訳待ち・支払待ち・未確定仕訳の件数を集計",
+          "{action_required, my_reports, approvals, accounting|null}"
+         ]
+        ],
+        "widths": [
+         "30mm",
+         "30mm",
+         null,
+         "50mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "申請（F-04〜F-08）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能",
+         "入力",
+         "処理",
+         "出力・例外"
+        ],
+        "rows": [
+         [
+          "F-04 作成・更新",
+          "title, purpose, lines[]（version）",
+          "許可フィールドのみ受理。明細を全置換し seq を振り直し、税額を自動計算（手入力は 0〜amount）、合計をサーバで再計算。編集は本人かつ DRAFT / RETURNED / WITHDRAWN",
+          "申請詳細。422 VALIDATION / TAX_CODE_OUT_OF_PERIOD、409 STALE_VERSION"
+         ],
+         [
+          "F-04 削除",
+          "id",
+          "本人の DRAFT を物理削除（明細等は CASCADE）",
+          "{ok, id}"
+         ],
+         [
+          "F-05 ルートプレビュー",
+          "id",
+          "提出と同じ selectRoute + buildTasks を例外なしで評価",
+          "{matched_route, by_default, steps[], warnings[], errors[]}（常に 200）"
+         ],
+         [
+          "F-06 提出・再提出",
+          "version, comment",
+          "1 トランザクションで 申請部門確定 → 合計再計算 → 無効マスタ検査 → ルート選択とスナップショット → round+1 → タスク・候補者実体化 → 初回のみ report_no 採番 → 履歴・監査",
+          "PENDING（全スキップなら APPROVED）。422 NO_DEPARTMENT / NO_ROUTE / NO_APPROVER"
+         ],
+         [
+          "F-07 取下げ",
+          "version, comment",
+          "PENDING → WITHDRAWN、未処理タスクを CANCELLED",
+          "409 STATE_CHANGED"
+         ],
+         [
+          "F-07 取消",
+          "version, comment",
+          "RETURNED / WITHDRAWN → CANCELLED",
+          "他状態は 409"
+         ],
+         [
+          "F-07 複製",
+          "id",
+          "ヘッダと明細を複製して新規 DRAFT。元が REJECTED なら目的に「（再申請元: …）」",
+          "201 + warnings（無効マスタ）"
+         ],
+         [
+          "F-08 一覧・詳細",
+          "scope, status, q, limit, offset",
+          "scope=all は経理・管理者のみ（経理は他人の DRAFT を除く）。詳細は本人・候補者・履歴の actor・ADMIN・ACCOUNTING に限る",
+          "{items, total} / 申請詳細（明細・タスク・候補者・履歴・仕訳・can・latest_return）"
+         ]
+        ],
+        "widths": [
+         "28mm",
+         "30mm",
+         null,
+         "50mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "承認（F-09〜F-11）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能",
+         "入力",
+         "処理",
+         "出力・例外"
+        ],
+        "rows": [
+         [
+          "F-09 承認・却下・差戻し",
+          "taskId, comment, on_behalf_of_user_id",
+          "事前判定（候補者本人か代理か）→ 同一 tx 内で状態と候補を再検証 → 候補行に記録 → ANY は即完了、ALL は有効な非委任候補全員の行動で完了 → advance() で次ステップ（同一承認者スキップを再評価）。却下・差戻しは以降のタスクを CANCELLED",
+          "申請詳細。403 FORBIDDEN / SELF_APPROVAL_FORBIDDEN、409 STATE_CHANGED、却下・差戻し・代理はコメント必須"
+         ],
+         [
+          "F-10 委任",
+          "users.delegate_*",
+          "提出時に委任先を候補に追加し、本来候補の行に delegate_user_id を保存。以後の設定変更は影響しない",
+          "—"
+         ],
+         [
+          "F-10 代理承認",
+          "on_behalf_of_user_id, comment",
+          "ADMIN が候補者を被代理者に指定して処理。履歴は on_behalf=1",
+          "申請者本人・ADMIN 自身の申請は 403"
+         ],
+         [
+          "F-11 承認待ち・処理済",
+          "limit, offset",
+          "候補者テーブルで未行動かつ現ステップのタスクを抽出（委任先は委任元未行動のときのみ）／自分の処理履歴",
+          "{items, total}"
+         ]
+        ],
+        "widths": [
+         "28mm",
+         "30mm",
+         null,
+         "50mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "仕訳（F-12〜F-16）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能",
+         "入力",
+         "処理",
+         "出力・例外"
+        ],
+        "rows": [
+         [
+          "F-12 仕訳待ち・支払待ち",
+          "kind=journal|payment",
+          "仕訳待ち = APPROVED、支払待ち = JOURNALIZED かつ支払要否あり。下書きの有無を付与",
+          "{items, total}"
+         ],
+         [
+          "F-13 プレビュー",
+          "report_id, template_id か未保存 template",
+          "generateJournal() で生成（保存しない）。申請の状態は問わない",
+          "entry / lines / totals。422 JOURNAL_UNBALANCED（ヒント・内訳付き）/ NO_TARGET_LINES / TAX_ACCOUNT_MISSING"
+         ],
+         [
+          "F-13 生成",
+          "report_id, template_id, entry_date",
+          "状態と event の整合を検証し DRAFT を保存",
+          "201。409 JOURNAL_DRAFT_EXISTS"
+         ],
+         [
+          "F-14 行編集",
+          "version, entry_date, description, lines[]",
+          "DRAFT の全行置換（名称はサーバが再解決、1,000 行まで、貸借不一致でも保存可）",
+          "409 STATE_CHANGED"
+         ],
+         [
+          "F-14 確定",
+          "version",
+          "行 1 件以上・全行 amount>0・科目有効・借方=貸方を検証 → 採番 → CONFIRMED → 申請を JOURNALIZED（支払要否なしは PAID + AUTO_PAID）または PAID へ",
+          "422 JOURNAL_UNBALANCED"
+         ],
+         [
+          "F-14 破棄",
+          "version（任意）",
+          "DRAFT を物理削除",
+          "204"
+         ],
+         [
+          "F-15 確定取消",
+          "version, reason",
+          "CONFIRMED のみ。申請を APPROVED / JOURNALIZED へ戻し CANCELLED（番号保持）",
+          "409 PAYMENT_EXISTS、EXPORTED は 409"
+         ],
+         [
+          "F-15 反対仕訳",
+          "version, entry_date, reason",
+          "EXPORTED のみ。貸借反転の新仕訳を CONFIRMED で作成し元を REVERSED",
+          "201（新仕訳 + original）"
+         ],
+         [
+          "F-16 CSV 出力",
+          "from, to, status[], mark_exported",
+          "期間内で CONFIRMED / EXPORTED の仕訳を 20 列で出力。mark_exported=true なら同一 tx で CONFIRMED を EXPORTED に更新",
+          "text/csv（UTF-8 BOM・CRLF）、X-Export-Count / X-Export-Line-Count"
+         ]
+        ],
+        "widths": [
+         "28mm",
+         "30mm",
+         null,
+         "50mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "管理（F-17〜F-23）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能",
+         "入力",
+         "処理",
+         "出力・例外"
+        ],
+        "rows": [
+         [
+          "F-17 マスタ CRUD",
+          "各マスタの項目",
+          "一覧（無効含む）・作成・部分更新・削除。削除・無効化は FK と JSON 定義（refs.js）の参照を検査",
+          "409 IN_USE（参照元一覧）、LAST_ADMIN"
+         ],
+         [
+          "F-17 パスワード初期化",
+          "new_password（任意）",
+          "省略時 12 文字生成して応答で 1 回返す。must_change_password=1、セッション全削除",
+          "—"
+         ],
+         [
+          "F-18 ルート保存・テスト",
+          "ルート定義 / テスト条件",
+          "validateRoute() で検証・正規化して保存。テストは未保存定義を評価し shadowed_by を返す",
+          "422 / 413（64 KB 超）"
+         ],
+         [
+          "F-19 テンプレート保存",
+          "テンプレート定義",
+          "validateTemplate() で検証して保存",
+          "422 / 413"
+         ],
+         [
+          "F-20 進行中タスク",
+          "status, all, limit, offset",
+          "PENDING タスクと候補者・無効ユーザー警告・残り有効候補者数",
+          "{items, total}"
+         ],
+         [
+          "F-21 監査ログ",
+          "from, to, user_id, action, target_type, target_id, q",
+          "追記専用ログの検索",
+          "{items, total}"
+         ],
+         [
+          "F-22 設定・バックアップ",
+          "5 キー / —",
+          "差分のみ更新し changed[] を返す。バックアップは VACUUM INTO",
+          "{file_name, path, size_bytes, created_at}"
+         ],
+         [
+          "F-23 デモデータ",
+          "--reset-demo",
+          "DB ファイル削除 → 再作成 → マスタ・サンプル投入 → 終了",
+          "稼働中は「初期化に失敗しました」で exit 1"
+         ]
+        ],
+        "widths": [
+         "28mm",
+         "30mm",
+         null,
+         "50mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面一覧",
+     "break": false,
+     "blocks": [
+      {
+       "p": "画面 ID は機能説明書と共通である。権限欄は各ページの routes[].auth の値で、ナビの出し分けと画面表示の判定に使う。認可は常に API 側で再判定する。"
+      },
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "画面",
+         "hash",
+         "ファイル",
+         "auth"
+        ],
+        "rows": [
+         [
+          "SC01",
+          "ログイン",
+          "#/login",
+          "pages/login.js",
+          "public"
+         ],
+         [
+          "SC02",
+          "ダッシュボード",
+          "#/",
+          "pages/dashboard.js",
+          "user"
+         ],
+         [
+          "SC03",
+          "申請一覧",
+          "#/reports",
+          "pages/reports-list.js",
+          "user"
+         ],
+         [
+          "SC04/05",
+          "申請作成・編集",
+          "#/reports/new, #/reports/:id/edit",
+          "pages/reports-edit.js",
+          "user"
+         ],
+         [
+          "SC06",
+          "承認ルートの確認（提出）",
+          "モーダル",
+          "pages/reports-edit.js / reports-common.js",
+          "user"
+         ],
+         [
+          "SC07/10",
+          "申請詳細（承認操作パネル）",
+          "#/reports/:id(?task_id=)",
+          "pages/reports-detail.js",
+          "user"
+         ],
+         [
+          "SC08/09",
+          "承認・操作ダイアログ",
+          "#/approvals?tab=inbox|history",
+          "pages/approvals.js",
+          "user"
+         ],
+         [
+          "SC11/12",
+          "経理・仕訳作成",
+          "#/accounting?tab=pending|payment|journals|export",
+          "pages/accounting.js / accounting-shared.js",
+          "ACCOUNTING"
+         ],
+         [
+          "SC13",
+          "仕訳詳細",
+          "#/accounting/journals/:id",
+          "pages/accounting-journal.js",
+          "ACCOUNTING"
+         ],
+         [
+          "SC14",
+          "ユーザー管理",
+          "#/admin/users",
+          "pages/admin-users.js",
+          "ADMIN"
+         ],
+         [
+          "SC15〜20",
+          "部門・勘定科目・税区分・経費区分・支払方法・ロール",
+          "#/admin/departments ほか 5",
+          "pages/admin-masters.js / admin-common.js",
+          "ADMIN"
+         ],
+         [
+          "SC21",
+          "承認ルート設計",
+          "#/admin/routes, /new, /:id",
+          "pages/admin-routes.js / admin-design-shared.js",
+          "ADMIN"
+         ],
+         [
+          "SC22",
+          "仕訳テンプレート設計",
+          "#/admin/templates, /new, /:id",
+          "pages/admin-templates.js",
+          "ADMIN"
+         ],
+         [
+          "SC23",
+          "進行中タスク",
+          "#/admin/approval-tasks",
+          "pages/admin-tasks.js",
+          "ADMIN"
+         ],
+         [
+          "SC24",
+          "監査ログ",
+          "#/admin/audit",
+          "pages/admin-audit.js",
+          "ADMIN"
+         ],
+         [
+          "SC25",
+          "設定・バックアップ",
+          "#/admin/settings, #/admin/backup",
+          "pages/admin-settings.js",
+          "ADMIN"
+         ],
+         [
+          "SC26",
+          "アカウント",
+          "#/account",
+          "pages/account.js",
+          "user"
+         ]
+        ],
+        "widths": [
+         "17mm",
+         "42mm",
+         "45mm",
+         "50mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面遷移",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "起動時に GET /api/auth/me を呼び、401 なら #/login へ遷移する。ログイン済みなら GET /api/masters でマスタを読み込む。",
+        "ログイン後は #/（must_change_password=1 なら #/account、?next= があればその画面）へ移る。",
+        "dispatch() は画面切替のたびに認可判定（未ログイン → login、ロール不足 →「権限がありません」）とモーダルの全閉を行う。各ページは ctx.isCurrent() で表示中かを確かめてから遷移・トーストを出す。",
+        "主な遷移: ダッシュボード → 申請一覧（状態絞り込み）／承認／経理タブ、申請一覧 → 申請詳細 → 編集 → 提出確認、承認待ち → 申請詳細（?task_id=）、経理 → 仕訳作成モーダル → 仕訳詳細、管理メニュー → 各マスタ・設計画面。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "共通 UI 規約",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "DOM は ui.el()（textContent ベース）で組み立て、innerHTML・style 属性・on*= 属性・javascript: を使わない（CSP と二重の防御）。",
+        "422 の details[].path / field をフォーム項目に紐付けて赤字表示する（例: lines[1].amount → 明細 2 行目の金額欄）。409 STALE_VERSION / STATE_CHANGED は共通トースト「他の操作で更新されています。再読込してください」、401 は #/login?next= へ。",
+        "表示名辞書（REPORT_STATUS / JOURNAL_STATUS / TASK_STATUS / SKIP_REASON / HISTORY_ACTION 等）は core/ui.js に集約する。",
+        "金額は 3 桁区切り・右寄せ、日付 YYYY/MM/DD、日時 YYYY/MM/DD HH:mm。保存中のボタンは無効化して多重送信を防ぐ。",
+        "レスポンシブ分岐は 1,100 / 900 / 768px。幅が足りない表は .table-wrap 内で横スクロールする。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "主な入力項目の検証規則",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "規則",
+         "検証箇所"
+        ],
+        "rows": [
+         [
+          "件名",
+          "必須、100 文字以内",
+          "サーバ（services/reports.js）"
+         ],
+         [
+          "目的",
+          "1,000 文字以内",
+          "サーバ"
+         ],
+         [
+          "明細 金額",
+          "1〜99,999,999 の整数",
+          "サーバ・DB CHECK"
+         ],
+         [
+          "明細 税額",
+          "0〜金額、税率 0% は 0 固定",
+          "サーバ・DB CHECK"
+         ],
+         [
+          "明細 日付",
+          "日付として妥当、税区分の有効期間内（提出時）",
+          "サーバ（TAX_CODE_OUT_OF_PERIOD）"
+         ],
+         [
+          "インボイス登録番号",
+          "空または ^T\\d{13}$",
+          "サーバ・DB CHECK"
+         ],
+         [
+          "マスタ参照",
+          "存在し有効であること（提出時に無効なら 422）",
+          "サーバ"
+         ],
+         [
+          "コメント",
+          "1,000 文字以内。却下・差戻し・代理は必須",
+          "サーバ・画面"
+         ],
+         [
+          "ログイン ID",
+          "英数字と . _ @ -、50 文字以内、一意（大文字小文字無視）",
+          "サーバ・DB UNIQUE NOCASE"
+         ],
+         [
+          "パスワード",
+          "8〜128 文字、英字と数字を各 1 文字以上、ログイン ID と同一不可、前後空白不可",
+          "サーバ（auth.passwordPolicy）"
+         ],
+         [
+          "コード系（部門・科目・ルート等）",
+          "英数字・_・-、50 文字以内、一意",
+          "サーバ"
+         ],
+         [
+          "ロールコード",
+          "英大文字で始まり英大文字・数字・_、30 文字以内",
+          "サーバ"
+         ],
+         [
+          "部門の上位部門",
+          "自己・配下は不可、深さ 20 まで",
+          "サーバ"
+         ],
+         [
+          "仕訳行",
+          "金額 1 以上の整数、1,000 行まで、確定時は借方=貸方",
+          "サーバ・画面"
+         ],
+         [
+          "ルート・テンプレート定義",
+          "validateRoute / validateTemplate（第 7 章）、JSON 64 KB まで",
+          "サーバ・画面（同一コード）"
+         ],
+         [
+          "CSV 出力",
+          "from / to 必須、status は CONFIRMED / EXPORTED のみ",
+          "サーバ"
+         ],
+         [
+          "設定",
+          "会社名 1〜100 文字、丸め FLOOR|ROUND、年度開始月 1〜12、真偽値 0/1",
+          "サーバ"
+         ]
+        ],
+        "widths": [
+         "40mm",
+         null,
+         "48mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "データベース概要",
+     "break": false,
+     "blocks": [
+      {
+       "p": "DB は SQLite 1 ファイル（data/expense.db）で、全 21 テーブルからなる。DDL は src/db.js の SQL_V1（v1）と SQL_V2（v2）にあり、PRAGMA user_version で版を管理する。主キーは INTEGER PRIMARY KEY AUTOINCREMENT（コードを PK とするマスタを除く）。真偽値は INTEGER（0/1、CHECK 付き）、日時は +09:00 の ISO 文字列、日付は YYYY-MM-DD、金額は整数。PRAGMA は journal_mode=WAL、synchronous=NORMAL、busy_timeout=5000、foreign_keys=ON（起動時に assert）。"
+      },
+      {
+       "p": "以下の列一覧は、マイグレーションを適用した空の DB に PRAGMA table_info / foreign_key_list を実行して得た値である（NULL 欄: ○ = NULL 可、× = NOT NULL）。CHECK 制約の内容は説明欄に記す。"
+      },
+      {
+       "table": {
+        "head": [
+         "No",
+         "テーブル",
+         "名称",
+         "列数"
+        ],
+        "rows": [
+         [
+          "1",
+          "roles",
+          "ロール",
+          "3"
+         ],
+         [
+          "2",
+          "departments",
+          "部門",
+          "7"
+         ],
+         [
+          "3",
+          "users",
+          "ユーザー",
+          "14"
+         ],
+         [
+          "4",
+          "user_roles",
+          "ユーザーのロール",
+          "2"
+         ],
+         [
+          "5",
+          "accounts",
+          "勘定科目",
+          "5"
+         ],
+         [
+          "6",
+          "tax_codes",
+          "税区分",
+          "9"
+         ],
+         [
+          "7",
+          "expense_categories",
+          "経費区分",
+          "7"
+         ],
+         [
+          "8",
+          "payment_methods",
+          "支払方法",
+          "7"
+         ],
+         [
+          "9",
+          "approval_routes",
+          "承認ルート",
+          "10"
+         ],
+         [
+          "10",
+          "expense_reports",
+          "申請",
+          "20"
+         ],
+         [
+          "11",
+          "expense_lines",
+          "明細",
+          "15"
+         ],
+         [
+          "12",
+          "approval_tasks",
+          "承認タスク",
+          "13"
+         ],
+         [
+          "13",
+          "approval_task_candidates",
+          "承認タスクの候補者",
+          "7"
+         ],
+         [
+          "14",
+          "approval_history",
+          "承認履歴",
+          "11"
+         ],
+         [
+          "15",
+          "journal_templates",
+          "仕訳テンプレート",
+          "11"
+         ],
+         [
+          "16",
+          "journal_entries",
+          "仕訳伝票",
+          "21"
+         ],
+         [
+          "17",
+          "journal_lines",
+          "仕訳行",
+          "18"
+         ],
+         [
+          "18",
+          "sessions",
+          "セッション",
+          "6"
+         ],
+         [
+          "19",
+          "audit_logs",
+          "監査ログ（追記専用）",
+          "8"
+         ],
+         [
+          "20",
+          "sequences",
+          "採番",
+          "2"
+         ],
+         [
+          "21",
+          "app_settings",
+          "アプリ設定",
+          "2"
+         ]
+        ],
+        "widths": [
+         "12mm",
+         "60mm",
+         "60mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "roles（ロール）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "code",
+          "TEXT",
+          "×",
+          "PK",
+          "ロールコード（ADMIN / ACCOUNTING / EXECUTIVE はシステムロール）"
+         ],
+         [
+          "name",
+          "TEXT",
+          "×",
+          "",
+          "表示名"
+         ],
+         [
+          "is_system",
+          "INTEGER =0",
+          "×",
+          "",
+          "1 = システムロール（削除不可）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "departments（部門）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "部門 ID"
+         ],
+         [
+          "code",
+          "TEXT",
+          "×",
+          "",
+          "部門コード（一意。英数字・_・-、50 文字以内）"
+         ],
+         [
+          "name",
+          "TEXT",
+          "×",
+          "",
+          "部門名"
+         ],
+         [
+          "parent_id",
+          "INTEGER",
+          "○",
+          "FK→departments(id)",
+          "上位部門（自己参照・循環・深さ 20 超は保存不可）"
+         ],
+         [
+          "manager_user_id",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "部門長（遅延外部キー）"
+         ],
+         [
+          "sort_order",
+          "INTEGER =0",
+          "×",
+          "",
+          "表示順"
+         ],
+         [
+          "is_active",
+          "INTEGER =1",
+          "×",
+          "",
+          "有効フラグ"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "users（ユーザー）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "ユーザー ID"
+         ],
+         [
+          "login_id",
+          "TEXT",
+          "×",
+          "",
+          "ログイン ID（一意・大文字小文字を区別しない）"
+         ],
+         [
+          "password_hash",
+          "TEXT",
+          "×",
+          "",
+          "scrypt ハッシュ（hex）"
+         ],
+         [
+          "password_salt",
+          "TEXT",
+          "×",
+          "",
+          "16 byte salt（hex）"
+         ],
+         [
+          "name",
+          "TEXT",
+          "×",
+          "",
+          "氏名"
+         ],
+         [
+          "email",
+          "TEXT",
+          "○",
+          "",
+          "メール"
+         ],
+         [
+          "department_id",
+          "INTEGER",
+          "○",
+          "FK→departments(id)",
+          "所属部門（NULL は提出不可）"
+         ],
+         [
+          "is_active",
+          "INTEGER =1",
+          "×",
+          "",
+          "0 でログイン不可・候補者解決の対象外（物理削除しない）"
+         ],
+         [
+          "must_change_password",
+          "INTEGER =0",
+          "×",
+          "",
+          "1 のときアカウント画面以外を表示しない"
+         ],
+         [
+          "delegate_user_id",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "承認の委任先"
+         ],
+         [
+          "delegate_from",
+          "TEXT",
+          "○",
+          "",
+          "委任開始日（NULL は無制限）"
+         ],
+         [
+          "delegate_to",
+          "TEXT",
+          "○",
+          "",
+          "委任終了日（NULL は無制限）"
+         ],
+         [
+          "created_at",
+          "TEXT",
+          "×",
+          "",
+          "作成日時"
+         ],
+         [
+          "updated_at",
+          "TEXT",
+          "×",
+          "",
+          "更新日時"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "user_roles（ユーザーのロール）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "user_id",
+          "INTEGER",
+          "×",
+          "PK FK→users(id)",
+          "ユーザー（複合 PK）"
+         ],
+         [
+          "role_code",
+          "TEXT",
+          "×",
+          "PK FK→roles(code)",
+          "ロール（複合 PK）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "accounts（勘定科目）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "code",
+          "TEXT",
+          "×",
+          "PK",
+          "科目コード"
+         ],
+         [
+          "name",
+          "TEXT",
+          "×",
+          "",
+          "科目名"
+         ],
+         [
+          "kind",
+          "TEXT",
+          "×",
+          "",
+          "ASSET / LIABILITY / EXPENSE / REVENUE / EQUITY"
+         ],
+         [
+          "is_active",
+          "INTEGER =1",
+          "×",
+          "",
+          "有効フラグ"
+         ],
+         [
+          "sort_order",
+          "INTEGER =0",
+          "×",
+          "",
+          "表示順"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "tax_codes（税区分）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "code",
+          "TEXT",
+          "×",
+          "PK",
+          "税区分コード"
+         ],
+         [
+          "name",
+          "TEXT",
+          "×",
+          "",
+          "税区分名"
+         ],
+         [
+          "rate",
+          "INTEGER",
+          "×",
+          "",
+          "税率（0〜100 の整数）"
+         ],
+         [
+          "deductible_rate",
+          "INTEGER =100",
+          "×",
+          "",
+          "仕入税額控除割合（100 / 80 / 50 / 0）"
+         ],
+         [
+          "tax_account_code",
+          "TEXT",
+          "○",
+          "FK→accounts(code)",
+          "仮払消費税科目"
+         ],
+         [
+          "valid_from",
+          "TEXT",
+          "○",
+          "",
+          "有効開始日"
+         ],
+         [
+          "valid_to",
+          "TEXT",
+          "○",
+          "",
+          "有効終了日"
+         ],
+         [
+          "is_active",
+          "INTEGER =1",
+          "×",
+          "",
+          "有効フラグ"
+         ],
+         [
+          "sort_order",
+          "INTEGER =0",
+          "×",
+          "",
+          "表示順"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "expense_categories（経費区分）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "経費区分 ID"
+         ],
+         [
+          "code",
+          "TEXT",
+          "×",
+          "",
+          "区分コード（一意）"
+         ],
+         [
+          "name",
+          "TEXT",
+          "×",
+          "",
+          "区分名"
+         ],
+         [
+          "account_code",
+          "TEXT",
+          "×",
+          "FK→accounts(code)",
+          "費用科目"
+         ],
+         [
+          "default_tax_code",
+          "TEXT",
+          "×",
+          "FK→tax_codes(code)",
+          "既定税区分"
+         ],
+         [
+          "is_active",
+          "INTEGER =1",
+          "×",
+          "",
+          "有効フラグ"
+         ],
+         [
+          "sort_order",
+          "INTEGER =0",
+          "×",
+          "",
+          "表示順"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "payment_methods（支払方法）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "支払方法 ID"
+         ],
+         [
+          "code",
+          "TEXT",
+          "×",
+          "",
+          "支払方法コード（一意）"
+         ],
+         [
+          "name",
+          "TEXT",
+          "×",
+          "",
+          "支払方法名"
+         ],
+         [
+          "credit_account_code",
+          "TEXT",
+          "×",
+          "FK→accounts(code)",
+          "承認仕訳の貸方科目"
+         ],
+         [
+          "settlement_type",
+          "TEXT",
+          "×",
+          "",
+          "精算種別 REIMBURSE / EXTERNAL / NONE（提出済み明細が参照中は変更不可）"
+         ],
+         [
+          "is_active",
+          "INTEGER =1",
+          "×",
+          "",
+          "有効フラグ"
+         ],
+         [
+          "sort_order",
+          "INTEGER =0",
+          "×",
+          "",
+          "表示順"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "approval_routes（承認ルート）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "ルート ID"
+         ],
+         [
+          "code",
+          "TEXT",
+          "×",
+          "",
+          "ルートコード（一意）"
+         ],
+         [
+          "name",
+          "TEXT",
+          "×",
+          "",
+          "名称"
+         ],
+         [
+          "priority",
+          "INTEGER",
+          "×",
+          "",
+          "評価順（昇順、同値は id 順）"
+         ],
+         [
+          "is_default",
+          "INTEGER =0",
+          "×",
+          "",
+          "既定ルート（有効ルートで 1 件）"
+         ],
+         [
+          "is_active",
+          "INTEGER =1",
+          "×",
+          "",
+          "有効フラグ"
+         ],
+         [
+          "condition_json",
+          "TEXT",
+          "○",
+          "",
+          "適用条件 JSON（json_valid）"
+         ],
+         [
+          "steps_json",
+          "TEXT",
+          "×",
+          "",
+          "ステップ配列 JSON（既定値を明示した完全形、64 KB まで）"
+         ],
+         [
+          "description",
+          "TEXT",
+          "○",
+          "",
+          "説明"
+         ],
+         [
+          "updated_at",
+          "TEXT",
+          "×",
+          "",
+          "更新日時"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "expense_reports（申請）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "申請 ID"
+         ],
+         [
+          "report_no",
+          "TEXT",
+          "○",
+          "",
+          "申請番号 EXP-{年度}-{5 桁}（初回提出時に採番、一意）"
+         ],
+         [
+          "applicant_id",
+          "INTEGER",
+          "×",
+          "FK→users(id)",
+          "申請者"
+         ],
+         [
+          "department_id",
+          "INTEGER",
+          "○",
+          "FK→departments(id)",
+          "申請部門（提出時に確定）"
+         ],
+         [
+          "title",
+          "TEXT",
+          "×",
+          "",
+          "件名"
+         ],
+         [
+          "purpose",
+          "TEXT",
+          "○",
+          "",
+          "目的"
+         ],
+         [
+          "total_amount",
+          "INTEGER =0",
+          "×",
+          "",
+          "合計（税込。サーバ再計算）"
+         ],
+         [
+          "total_tax",
+          "INTEGER =0",
+          "×",
+          "",
+          "消費税合計"
+         ],
+         [
+          "status",
+          "TEXT",
+          "×",
+          "",
+          "9 状態（DRAFT / PENDING / RETURNED / WITHDRAWN / REJECTED / CANCELLED / APPROVED / JOURNALIZED / PAID）"
+         ],
+         [
+          "route_id",
+          "INTEGER",
+          "○",
+          "FK→approval_routes(id)",
+          "採用ルート"
+         ],
+         [
+          "route_snapshot_json",
+          "TEXT",
+          "○",
+          "",
+          "提出時のルート定義の複写"
+         ],
+         [
+          "current_step",
+          "INTEGER",
+          "○",
+          "",
+          "現在のステップ seq"
+         ],
+         [
+          "round",
+          "INTEGER =0",
+          "×",
+          "",
+          "提出回数"
+         ],
+         [
+          "submitted_at",
+          "TEXT",
+          "○",
+          "",
+          "提出日時"
+         ],
+         [
+          "decided_at",
+          "TEXT",
+          "○",
+          "",
+          "決裁日時（承認完了・却下）"
+         ],
+         [
+          "journalized_at",
+          "TEXT",
+          "○",
+          "",
+          "承認仕訳確定日時"
+         ],
+         [
+          "paid_at",
+          "TEXT",
+          "○",
+          "",
+          "支払仕訳確定日時"
+         ],
+         [
+          "created_at",
+          "TEXT",
+          "×",
+          "",
+          "作成日時"
+         ],
+         [
+          "updated_at",
+          "TEXT",
+          "×",
+          "",
+          "更新日時"
+         ],
+         [
+          "version",
+          "INTEGER =1",
+          "×",
+          "",
+          "楽観ロック版数"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "expense_lines（明細）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "明細 ID"
+         ],
+         [
+          "report_id",
+          "INTEGER",
+          "×",
+          "FK→expense_reports(id)",
+          "申請（ON DELETE CASCADE）"
+         ],
+         [
+          "seq",
+          "INTEGER",
+          "×",
+          "",
+          "明細番号（申請内で一意）"
+         ],
+         [
+          "expense_date",
+          "TEXT",
+          "×",
+          "",
+          "利用日"
+         ],
+         [
+          "category_id",
+          "INTEGER",
+          "×",
+          "FK→expense_categories(id)",
+          "経費区分"
+         ],
+         [
+          "payment_method_id",
+          "INTEGER",
+          "×",
+          "FK→payment_methods(id)",
+          "支払方法"
+         ],
+         [
+          "tax_code",
+          "TEXT",
+          "×",
+          "FK→tax_codes(code)",
+          "税区分"
+         ],
+         [
+          "department_id",
+          "INTEGER",
+          "○",
+          "FK→departments(id)",
+          "負担部門"
+         ],
+         [
+          "amount",
+          "INTEGER",
+          "×",
+          "",
+          "税込金額（1〜99,999,999）"
+         ],
+         [
+          "tax_amount",
+          "INTEGER =0",
+          "×",
+          "",
+          "税額（0〜amount）"
+         ],
+         [
+          "tax_amount_is_manual",
+          "INTEGER =0",
+          "×",
+          "",
+          "1 = 手入力税額"
+         ],
+         [
+          "has_qualified_invoice",
+          "INTEGER =1",
+          "×",
+          "",
+          "適格請求書の有無"
+         ],
+         [
+          "payee",
+          "TEXT",
+          "○",
+          "",
+          "支払先"
+         ],
+         [
+          "description",
+          "TEXT",
+          "○",
+          "",
+          "摘要"
+         ],
+         [
+          "invoice_no",
+          "TEXT",
+          "○",
+          "",
+          "インボイス登録番号（空または T+13 桁）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "approval_tasks（承認タスク）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "タスク ID"
+         ],
+         [
+          "report_id",
+          "INTEGER",
+          "×",
+          "FK→expense_reports(id)",
+          "申請（ON DELETE CASCADE）"
+         ],
+         [
+          "round",
+          "INTEGER",
+          "×",
+          "",
+          "提出回数"
+         ],
+         [
+          "seq",
+          "INTEGER",
+          "×",
+          "",
+          "ステップ順（report_id, round, seq で一意）"
+         ],
+         [
+          "step_name",
+          "TEXT",
+          "×",
+          "",
+          "ステップ名"
+         ],
+         [
+          "approver_type",
+          "TEXT",
+          "×",
+          "",
+          "承認者種別"
+         ],
+         [
+          "approver_ref",
+          "TEXT",
+          "○",
+          "",
+          "承認者の参照（文字列）"
+         ],
+         [
+          "mode",
+          "TEXT",
+          "×",
+          "",
+          "ANY / ALL"
+         ],
+         [
+          "status",
+          "TEXT",
+          "×",
+          "",
+          "PENDING / APPROVED / REJECTED / RETURNED / SKIPPED / CANCELLED"
+         ],
+         [
+          "skip_reason",
+          "TEXT",
+          "○",
+          "",
+          "AMOUNT_BELOW / SELF / NO_CANDIDATE / SAME_APPROVER"
+         ],
+         [
+          "acted_by",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "実操作者"
+         ],
+         [
+          "acted_at",
+          "TEXT",
+          "○",
+          "",
+          "処理日時"
+         ],
+         [
+          "comment",
+          "TEXT",
+          "○",
+          "",
+          "コメント"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "approval_task_candidates（承認タスクの候補者）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "task_id",
+          "INTEGER",
+          "×",
+          "PK FK→approval_tasks(id)",
+          "タスク（複合 PK、CASCADE）"
+         ],
+         [
+          "user_id",
+          "INTEGER",
+          "×",
+          "PK FK→users(id)",
+          "候補者（複合 PK）"
+         ],
+         [
+          "is_delegate",
+          "INTEGER =0",
+          "×",
+          "",
+          "1 = 委任先として追加された行"
+         ],
+         [
+          "acted_at",
+          "TEXT",
+          "○",
+          "",
+          "行動日時"
+         ],
+         [
+          "acted_by",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "行動した人"
+         ],
+         [
+          "action",
+          "TEXT",
+          "○",
+          "",
+          "APPROVE / REJECT / RETURN"
+         ],
+         [
+          "delegate_user_id",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "提出時点の委任先（v2 で追加）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "approval_history（承認履歴）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "履歴 ID"
+         ],
+         [
+          "report_id",
+          "INTEGER",
+          "×",
+          "FK→expense_reports(id)",
+          "申請（CASCADE）"
+         ],
+         [
+          "round",
+          "INTEGER",
+          "×",
+          "",
+          "提出回数"
+         ],
+         [
+          "seq",
+          "INTEGER",
+          "○",
+          "",
+          "ステップ（ステップに紐付かない履歴は NULL）"
+         ],
+         [
+          "action",
+          "TEXT",
+          "×",
+          "",
+          "SUBMIT / RESUBMIT / APPROVE / REJECT / RETURN / WITHDRAW / CANCEL / SKIP / AUTO_APPROVE / COPY_FROM / JOURNALIZE / PAY / AUTO_PAID / CANCEL_JOURNAL / REVERSE_JOURNAL"
+         ],
+         [
+          "actor_id",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "実操作者（自動処理は NULL）"
+         ],
+         [
+          "on_behalf",
+          "INTEGER =0",
+          "×",
+          "",
+          "1 = 代理・委任による操作"
+         ],
+         [
+          "on_behalf_of_user_id",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "被代理者"
+         ],
+         [
+          "comment",
+          "TEXT",
+          "○",
+          "",
+          "コメント"
+         ],
+         [
+          "detail_json",
+          "TEXT",
+          "○",
+          "",
+          "補足 JSON"
+         ],
+         [
+          "created_at",
+          "TEXT",
+          "×",
+          "",
+          "記録日時"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "journal_templates（仕訳テンプレート）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "テンプレート ID"
+         ],
+         [
+          "code",
+          "TEXT",
+          "×",
+          "",
+          "コード（一意）"
+         ],
+         [
+          "name",
+          "TEXT",
+          "×",
+          "",
+          "名称"
+         ],
+         [
+          "event",
+          "TEXT",
+          "×",
+          "",
+          "APPROVAL / PAYMENT"
+         ],
+         [
+          "tax_mode",
+          "TEXT",
+          "×",
+          "",
+          "EXCLUSIVE / INCLUSIVE"
+         ],
+         [
+          "entry_date_source",
+          "TEXT",
+          "×",
+          "",
+          "APPROVED_AT / LINE_DATE_MAX / SUBMITTED_AT / TODAY"
+         ],
+         [
+          "description_template",
+          "TEXT",
+          "○",
+          "",
+          "伝票摘要テンプレート"
+         ],
+         [
+          "lines_json",
+          "TEXT",
+          "×",
+          "",
+          "行ルール配列 JSON（64 KB まで）"
+         ],
+         [
+          "is_default",
+          "INTEGER =0",
+          "×",
+          "",
+          "event ごとの既定（有効で 1 件）"
+         ],
+         [
+          "is_active",
+          "INTEGER =1",
+          "×",
+          "",
+          "有効フラグ"
+         ],
+         [
+          "updated_at",
+          "TEXT",
+          "×",
+          "",
+          "更新日時"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "journal_entries（仕訳伝票）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "仕訳 ID"
+         ],
+         [
+          "entry_no",
+          "TEXT",
+          "○",
+          "",
+          "仕訳番号 JE-{年度}-{5 桁}（確定時に採番、一意）"
+         ],
+         [
+          "report_id",
+          "INTEGER",
+          "×",
+          "FK→expense_reports(id)",
+          "申請"
+         ],
+         [
+          "template_id",
+          "INTEGER",
+          "○",
+          "FK→journal_templates(id)",
+          "生成元テンプレート（反対仕訳は NULL）"
+         ],
+         [
+          "event",
+          "TEXT",
+          "×",
+          "",
+          "APPROVAL / PAYMENT"
+         ],
+         [
+          "entry_date",
+          "TEXT",
+          "×",
+          "",
+          "計上日"
+         ],
+         [
+          "description",
+          "TEXT",
+          "○",
+          "",
+          "伝票摘要"
+         ],
+         [
+          "status",
+          "TEXT",
+          "×",
+          "",
+          "DRAFT / CONFIRMED / EXPORTED / CANCELLED / REVERSED"
+         ],
+         [
+          "total_debit",
+          "INTEGER =0",
+          "×",
+          "",
+          "借方合計"
+         ],
+         [
+          "total_credit",
+          "INTEGER =0",
+          "×",
+          "",
+          "貸方合計"
+         ],
+         [
+          "reversal_of_id",
+          "INTEGER",
+          "○",
+          "FK→journal_entries(id)",
+          "反対仕訳の元"
+         ],
+         [
+          "reversed_by_id",
+          "INTEGER",
+          "○",
+          "FK→journal_entries(id)",
+          "この仕訳を打ち消した反対仕訳"
+         ],
+         [
+          "created_by",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "作成者"
+         ],
+         [
+          "created_at",
+          "TEXT",
+          "×",
+          "",
+          "作成日時"
+         ],
+         [
+          "confirmed_by",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "確定者"
+         ],
+         [
+          "confirmed_at",
+          "TEXT",
+          "○",
+          "",
+          "確定日時"
+         ],
+         [
+          "exported_at",
+          "TEXT",
+          "○",
+          "",
+          "CSV 出力日時"
+         ],
+         [
+          "cancelled_by",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "確定取消者"
+         ],
+         [
+          "cancelled_at",
+          "TEXT",
+          "○",
+          "",
+          "確定取消日時"
+         ],
+         [
+          "cancel_reason",
+          "TEXT",
+          "○",
+          "",
+          "取消理由"
+         ],
+         [
+          "version",
+          "INTEGER =1",
+          "×",
+          "",
+          "楽観ロック版数"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "journal_lines（仕訳行）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "行 ID"
+         ],
+         [
+          "entry_id",
+          "INTEGER",
+          "×",
+          "FK→journal_entries(id)",
+          "仕訳（CASCADE）"
+         ],
+         [
+          "seq",
+          "INTEGER",
+          "×",
+          "",
+          "行番号（仕訳内で一意）"
+         ],
+         [
+          "side",
+          "TEXT",
+          "×",
+          "",
+          "DR / CR"
+         ],
+         [
+          "account_code",
+          "TEXT",
+          "×",
+          "FK→accounts(code)",
+          "科目コード"
+         ],
+         [
+          "account_name",
+          "TEXT",
+          "○",
+          "",
+          "科目名（スナップショット）"
+         ],
+         [
+          "department_id",
+          "INTEGER",
+          "○",
+          "FK→departments(id)",
+          "部門"
+         ],
+         [
+          "department_code",
+          "TEXT",
+          "○",
+          "",
+          "部門コード（スナップショット）"
+         ],
+         [
+          "department_name",
+          "TEXT",
+          "○",
+          "",
+          "部門名（スナップショット）"
+         ],
+         [
+          "partner_user_id",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "相手先ユーザー"
+         ],
+         [
+          "partner_name",
+          "TEXT",
+          "○",
+          "",
+          "相手先名（スナップショット）"
+         ],
+         [
+          "tax_code",
+          "TEXT",
+          "○",
+          "FK→tax_codes(code)",
+          "税区分"
+         ],
+         [
+          "tax_rate",
+          "INTEGER",
+          "○",
+          "",
+          "税率"
+         ],
+         [
+          "tax_amount",
+          "INTEGER",
+          "○",
+          "",
+          "税額"
+         ],
+         [
+          "tax_calc_kind",
+          "TEXT",
+          "○",
+          "",
+          "SEPARATE（別記）/ INCLUDED（内税）/ NA（対象外）"
+         ],
+         [
+          "amount",
+          "INTEGER",
+          "×",
+          "",
+          "行金額（> 0）"
+         ],
+         [
+          "description",
+          "TEXT",
+          "○",
+          "",
+          "行摘要"
+         ],
+         [
+          "source_line_ids_json",
+          "TEXT",
+          "○",
+          "",
+          "元明細 ID の配列"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "sessions（セッション）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "TEXT",
+          "×",
+          "PK",
+          "sha256(token) の hex（平文トークンは保存しない）"
+         ],
+         [
+          "user_id",
+          "INTEGER",
+          "×",
+          "FK→users(id)",
+          "ユーザー（CASCADE）"
+         ],
+         [
+          "created_at",
+          "TEXT",
+          "×",
+          "",
+          "作成日時"
+         ],
+         [
+          "expires_at",
+          "TEXT",
+          "×",
+          "",
+          "有効期限（絶対 12 時間）"
+         ],
+         [
+          "last_seen_at",
+          "TEXT",
+          "×",
+          "",
+          "最終アクセス（60 秒以上経過時のみ更新）"
+         ],
+         [
+          "user_agent",
+          "TEXT",
+          "○",
+          "",
+          "ユーザーエージェント（先頭 500 文字）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "audit_logs（監査ログ（追記専用））",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "id",
+          "INTEGER",
+          "×",
+          "PK",
+          "ログ ID"
+         ],
+         [
+          "user_id",
+          "INTEGER",
+          "○",
+          "FK→users(id)",
+          "操作者（ログイン失敗等は NULL）"
+         ],
+         [
+          "ip",
+          "TEXT",
+          "○",
+          "",
+          "接続元"
+         ],
+         [
+          "action",
+          "TEXT",
+          "×",
+          "",
+          "操作コード（付録 B）"
+         ],
+         [
+          "target_type",
+          "TEXT",
+          "○",
+          "",
+          "対象テーブル名"
+         ],
+         [
+          "target_id",
+          "TEXT",
+          "○",
+          "",
+          "対象 PK（文字列）"
+         ],
+         [
+          "detail_json",
+          "TEXT",
+          "○",
+          "",
+          "補足（変更前後等。パスワード系は除外）"
+         ],
+         [
+          "created_at",
+          "TEXT",
+          "×",
+          "",
+          "記録日時"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "sequences（採番）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "name",
+          "TEXT",
+          "×",
+          "PK",
+          "採番名（report_no:{年度} / entry_no:{年度}）"
+         ],
+         [
+          "value",
+          "INTEGER =0",
+          "×",
+          "",
+          "現在値"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "app_settings（アプリ設定）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型・既定",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "key",
+          "TEXT",
+          "×",
+          "PK",
+          "設定キー（company_name / tax_rounding / fiscal_year_start_month / small_amount_special / show_demo_hint）"
+         ],
+         [
+          "value",
+          "TEXT",
+          "○",
+          "",
+          "値（文字列）"
+         ]
+        ],
+        "widths": [
+         "38mm",
+         "28mm",
+         "14mm",
+         "36mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "インデックス",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "名前",
+         "テーブル",
+         "定義"
+        ],
+        "rows": [
+         [
+          "ix_reports_applicant",
+          "expense_reports",
+          "expense_reports(applicant_id, status)"
+         ],
+         [
+          "ix_reports_status",
+          "expense_reports",
+          "expense_reports(status, submitted_at)"
+         ],
+         [
+          "ix_lines_report",
+          "expense_lines",
+          "expense_lines(report_id)"
+         ],
+         [
+          "ix_tasks_pending",
+          "approval_tasks",
+          "approval_tasks(status, report_id)"
+         ],
+         [
+          "ix_cand_user",
+          "approval_task_candidates",
+          "approval_task_candidates(user_id, acted_at)"
+         ],
+         [
+          "ix_hist_report",
+          "approval_history",
+          "approval_history(report_id, created_at)"
+         ],
+         [
+          "ux_route_default",
+          "approval_routes",
+          "approval_routes(is_default) WHERE is_default = 1 AND is_active = 1"
+         ],
+         [
+          "ux_tmpl_default",
+          "journal_templates",
+          "journal_templates(event)     WHERE is_default = 1 AND is_active = 1"
+         ],
+         [
+          "ux_je_active",
+          "journal_entries",
+          "journal_entries(report_id, event)\n  WHERE status IN ('DRAFT','CONFIRMED','EXPORTED') AND reversal_of_id IS NULL"
+         ],
+         [
+          "ix_je_date",
+          "journal_entries",
+          "journal_entries(entry_date, status)"
+         ],
+         [
+          "ix_sess_user",
+          "sessions",
+          "sessions(user_id)"
+         ],
+         [
+          "ix_sess_exp",
+          "sessions",
+          "sessions(expires_at)"
+         ],
+         [
+          "ix_audit_created",
+          "audit_logs",
+          "audit_logs(created_at)"
+         ],
+         [
+          "ix_audit_user",
+          "audit_logs",
+          "audit_logs(user_id, created_at)"
+         ],
+         [
+          "ix_audit_target",
+          "audit_logs",
+          "audit_logs(target_type, target_id)"
+         ]
+        ],
+        "widths": [
+         "42mm",
+         "42mm",
+         null
+        ]
+       }
+      },
+      {
+       "p": "ux_route_default・ux_tmpl_default・ux_je_active は部分 UNIQUE で、有効な既定ルート 1 件、event ごとの有効な既定テンプレート 1 件、申請 × event ごとの有効仕訳 1 件（取消・反対仕訳済・反対仕訳は対象外）を DB 側でも担保する。"
+      }
+     ]
+    },
+    {
+     "title": "ER の関係",
+     "break": false,
+     "blocks": [
+      {
+       "diagram": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 920 470\" width=\"920\" height=\"470\" font-family=\"Yu Gothic UI, Meiryo, sans-serif\" font-size=\"12\">\n<style>.e{fill:#f4f7fb;stroke:#4a6fa5}.k{fill:#f2f8f4;stroke:#3f8f6b}.j{fill:#fbf3e6;stroke:#b07d2a}.r{stroke:#7b8794;stroke-width:1.2;fill:none}.t{fill:#1f2933}</style>\n<rect x=\"20\" y=\"20\" width=\"150\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"95\" y=\"42\" text-anchor=\"middle\" class=\"t\">departments</text>\n<rect x=\"20\" y=\"110\" width=\"150\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"95\" y=\"132\" text-anchor=\"middle\" class=\"t\">users</text>\n<rect x=\"20\" y=\"200\" width=\"150\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"95\" y=\"222\" text-anchor=\"middle\" class=\"t\">user_roles</text>\n<rect x=\"20\" y=\"290\" width=\"150\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"95\" y=\"312\" text-anchor=\"middle\" class=\"t\">roles</text>\n<rect x=\"20\" y=\"380\" width=\"150\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"95\" y=\"402\" text-anchor=\"middle\" class=\"t\">sessions</text>\n<rect x=\"250\" y=\"20\" width=\"160\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"330\" y=\"42\" text-anchor=\"middle\" class=\"t\">accounts</text>\n<rect x=\"250\" y=\"90\" width=\"160\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"330\" y=\"112\" text-anchor=\"middle\" class=\"t\">tax_codes</text>\n<rect x=\"250\" y=\"160\" width=\"160\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"330\" y=\"182\" text-anchor=\"middle\" class=\"t\">expense_categories</text>\n<rect x=\"250\" y=\"230\" width=\"160\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"330\" y=\"252\" text-anchor=\"middle\" class=\"t\">payment_methods</text>\n<rect x=\"250\" y=\"320\" width=\"160\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"330\" y=\"342\" text-anchor=\"middle\" class=\"t\">approval_routes</text>\n<rect x=\"490\" y=\"110\" width=\"170\" height=\"34\" rx=\"5\" class=\"k\"/><text x=\"575\" y=\"132\" text-anchor=\"middle\" class=\"t\">expense_reports</text>\n<rect x=\"490\" y=\"200\" width=\"170\" height=\"34\" rx=\"5\" class=\"k\"/><text x=\"575\" y=\"222\" text-anchor=\"middle\" class=\"t\">expense_lines</text>\n<rect x=\"490\" y=\"290\" width=\"170\" height=\"34\" rx=\"5\" class=\"k\"/><text x=\"575\" y=\"312\" text-anchor=\"middle\" class=\"t\">approval_tasks</text>\n<rect x=\"490\" y=\"380\" width=\"170\" height=\"34\" rx=\"5\" class=\"k\"/><text x=\"575\" y=\"402\" text-anchor=\"middle\" class=\"t\">approval_task_candidates</text>\n<rect x=\"490\" y=\"20\" width=\"170\" height=\"34\" rx=\"5\" class=\"k\"/><text x=\"575\" y=\"42\" text-anchor=\"middle\" class=\"t\">approval_history</text>\n<rect x=\"740\" y=\"20\" width=\"160\" height=\"34\" rx=\"5\" class=\"j\"/><text x=\"820\" y=\"42\" text-anchor=\"middle\" class=\"t\">journal_templates</text>\n<rect x=\"740\" y=\"110\" width=\"160\" height=\"34\" rx=\"5\" class=\"j\"/><text x=\"820\" y=\"132\" text-anchor=\"middle\" class=\"t\">journal_entries</text>\n<rect x=\"740\" y=\"200\" width=\"160\" height=\"34\" rx=\"5\" class=\"j\"/><text x=\"820\" y=\"222\" text-anchor=\"middle\" class=\"t\">journal_lines</text>\n<rect x=\"740\" y=\"300\" width=\"160\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"820\" y=\"322\" text-anchor=\"middle\" class=\"t\">audit_logs</text>\n<rect x=\"740\" y=\"360\" width=\"160\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"820\" y=\"382\" text-anchor=\"middle\" class=\"t\">sequences</text>\n<rect x=\"740\" y=\"420\" width=\"160\" height=\"34\" rx=\"5\" class=\"e\"/><text x=\"820\" y=\"442\" text-anchor=\"middle\" class=\"t\">app_settings</text>\n<path d=\"M95 54 V110\" class=\"r\"/><path d=\"M95 144 V200\" class=\"r\"/><path d=\"M95 234 V290\" class=\"r\"/><path d=\"M60 144 V380\" class=\"r\"/>\n<path d=\"M330 54 V90\" class=\"r\"/><path d=\"M330 124 V160\" class=\"r\"/><path d=\"M410 177 H450 V215 H490\" class=\"r\"/><path d=\"M410 247 H450 V225\" class=\"r\"/><path d=\"M410 107 H460 V210 H490\" class=\"r\"/>\n<path d=\"M170 127 H490\" class=\"r\"/><path d=\"M575 144 V200\" class=\"r\"/><path d=\"M575 54 V110\" class=\"r\"/><path d=\"M660 127 H740\" class=\"r\"/><path d=\"M820 54 V110\" class=\"r\"/><path d=\"M820 144 V200\" class=\"r\"/>\n<path d=\"M620 144 V160 H700 V300 H660\" class=\"r\"/><path d=\"M575 324 V380\" class=\"r\"/><path d=\"M410 337 H450 V140 H490\" class=\"r\"/><path d=\"M170 37 H230 V5 H700 V115 H660\" class=\"r\"/>\n<text x=\"180\" y=\"120\" class=\"t\" font-size=\"11\">申請者</text><text x=\"600\" y=\"172\" class=\"t\" font-size=\"11\">1:N</text><text x=\"680\" y=\"120\" class=\"t\" font-size=\"11\">1:N</text><text x=\"585\" y=\"365\" class=\"t\" font-size=\"11\">1:N</text><text x=\"300\" y=\"445\" class=\"t\" font-size=\"11\">青=マスタ・認証　緑=申請・承認　橙=仕訳（線は主な外部キー）</text>\n</svg>",
+       "cap": "ER 図（主な外部キー）",
+       "desc": "マスタ（部門・ユーザー・ロール・勘定科目・税区分・経費区分・支払方法・承認ルート）を申請・明細・承認タスクが参照し、仕訳伝票は申請とテンプレートを、仕訳行は伝票を参照する。監査ログ・採番・設定は独立したテーブルである。"
+      },
+      {
+       "table": {
+        "head": [
+         "親",
+         "子",
+         "関係"
+        ],
+        "rows": [
+         [
+          "departments",
+          "departments(parent_id)・users(department_id)・expense_reports・expense_lines・journal_lines",
+          "部門階層・所属・申請部門・負担部門・仕訳行の部門"
+         ],
+         [
+          "users",
+          "departments(manager_user_id)・user_roles・sessions・expense_reports(applicant_id)・approval_*・journal_*",
+          "部門長・ロール・セッション・申請者・操作者・相手先"
+         ],
+         [
+          "roles",
+          "user_roles",
+          "1:N"
+         ],
+         [
+          "accounts",
+          "tax_codes(tax_account_code)・expense_categories・payment_methods・journal_lines",
+          "科目参照"
+         ],
+         [
+          "tax_codes",
+          "expense_categories(default_tax_code)・expense_lines・journal_lines",
+          "税区分参照"
+         ],
+         [
+          "expense_reports",
+          "expense_lines・approval_tasks・approval_history（CASCADE）、journal_entries（CASCADE しない）",
+          "1:N"
+         ],
+         [
+          "approval_tasks",
+          "approval_task_candidates（CASCADE）",
+          "1:N"
+         ],
+         [
+          "journal_templates",
+          "journal_entries(template_id)",
+          "1:N"
+         ],
+         [
+          "journal_entries",
+          "journal_lines（CASCADE）、journal_entries(reversal_of_id / reversed_by_id)",
+          "1:N、反対仕訳の相互参照"
+         ]
+        ],
+        "widths": [
+         "35mm",
+         "75mm",
+         null
+        ]
+       }
+      },
+      {
+       "p": "外部キーが効かない JSON 列（condition_json / steps_json / lines_json）内のマスタ参照は src/refs.js の findJsonRefs() が json_each で走査し、有効な定義から参照されていれば削除・無効化を 409 IN_USE とする。"
+      }
+     ]
+    },
+    {
+     "title": "JSON 列の形式",
+     "break": false,
+     "blocks": [
+      {
+       "h3": "approval_routes.condition_json（省略キーは条件なし、複数は AND）"
+      },
+      {
+       "table": {
+        "head": [
+         "キー",
+         "型",
+         "判定"
+        ],
+        "rows": [
+         [
+          "min_amount / max_amount",
+          "整数 / null",
+          "min ≤ 税込合計 < max（半開区間）"
+         ],
+         [
+          "department_ids",
+          "配列",
+          "申請部門がいずれか、またはその配下"
+         ],
+         [
+          "category_ids / payment_method_ids",
+          "配列",
+          "明細に 1 件でも含まれれば一致"
+         ],
+         [
+          "applicant_role_codes",
+          "配列",
+          "申請者がいずれかのロールを保持"
+         ],
+         [
+          "applicant_user_ids",
+          "配列",
+          "申請者がいずれか"
+         ]
+        ],
+        "widths": [
+         "50mm",
+         "25mm",
+         null
+        ]
+       }
+      },
+      {
+       "h3": "approval_routes.steps_json（各ステップ）"
+      },
+      {
+       "table": {
+        "head": [
+         "項目",
+         "値",
+         "既定",
+         "意味"
+        ],
+        "rows": [
+         [
+          "seq",
+          "1..",
+          "必須",
+          "順序（1 からの連番）"
+         ],
+         [
+          "name",
+          "文字列（100 文字以内）",
+          "必須",
+          "表示名"
+         ],
+         [
+          "approver_type",
+          "DEPT_MANAGER / DEPT_MANAGER_OF / USER / ROLE",
+          "必須",
+          "申請部門の部門長 / 指定部門の部門長 / 指定ユーザー / 指定ロール保持者全員"
+         ],
+         [
+          "approver_ref",
+          "部門 ID / ユーザー ID / ロールコード",
+          "種別による",
+          "DEPT_MANAGER は null"
+         ],
+         [
+          "mode",
+          "ANY / ALL",
+          "ANY",
+          "完了条件"
+         ],
+         [
+          "min_amount",
+          "整数 / null",
+          "null",
+          "この額以上のときのみ適用"
+         ],
+         [
+          "self_action",
+          "SKIP / ALLOW / ESCALATE",
+          "SKIP",
+          "申請者本人が候補のとき"
+         ],
+         [
+          "on_empty",
+          "SKIP / ERROR",
+          "ERROR",
+          "候補者 0 人のとき"
+         ],
+         [
+          "skip_if_same_approver",
+          "0 / 1",
+          "0",
+          "前ステップと同一承認者ならスキップ"
+         ]
+        ],
+        "widths": [
+         "40mm",
+         "50mm",
+         "18mm",
+         null
+        ]
+       }
+      },
+      {
+       "h3": "journal_templates.lines_json（各行ルール）"
+      },
+      {
+       "table": {
+        "head": [
+         "項目",
+         "値",
+         "既定"
+        ],
+        "rows": [
+         [
+          "seq / side",
+          "1.. / DR・CR",
+          "必須"
+         ],
+         [
+          "account_source / account_code",
+          "FIXED・CATEGORY・PAYMENT_METHOD・TAX / 科目コード",
+          "必須 / FIXED で必須"
+         ],
+         [
+          "amount_source",
+          "GROSS・NET・TAX",
+          "必須"
+         ],
+         [
+          "group_by",
+          "LINE・CATEGORY・PAYMENT_METHOD・TAX_CODE・DEPARTMENT・REPORT",
+          "REPORT"
+         ],
+         [
+          "filter",
+          "{category_ids, payment_method_ids, tax_codes, settlement_types} / null",
+          "null"
+         ],
+         [
+          "department_source / department_id",
+          "APPLICANT・LINE・FIXED・NONE / 部門 ID",
+          "APPLICANT"
+         ],
+         [
+          "tax_code_source / tax_code",
+          "LINE・NONE・FIXED / 税区分",
+          "CATEGORY・TAX → LINE、他 → NONE"
+         ],
+         [
+          "partner_source",
+          "APPLICANT・PAYEE・NONE",
+          "PAYMENT_METHOD → APPLICANT、他 → NONE"
+         ],
+         [
+          "description_template",
+          "プレースホルダ入り文字列",
+          "{category_name}"
+         ]
+        ],
+        "widths": [
+         "50mm",
+         null,
+         "45mm"
+        ]
+       }
+      },
+      {
+       "h3": "その他"
+      },
+      {
+       "ul": [
+        "expense_reports.route_snapshot_json: {id, code, name, priority, is_default, condition, steps, snapshot_at}。",
+        "approval_history.detail_json: action ごとの補足（SUBMIT: route_code・total_amount、RESUBMIT: previous_route_snapshot、SKIP: skip_reason・step_name 等）。",
+        "audit_logs.detail_json: マスタ更新 {before, after}（パスワード系除外）、承認 {task_id, round, seq, comment, on_behalf…}、CSV 出力 {count, from, to, status, mark_exported, line_count} 等。",
+        "journal_lines.source_line_ids_json: 元明細 ID の配列（CSV のインボイス登録番号に使用）。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "ファイル形式と保存先",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "形式",
+         "保存先"
+        ],
+        "rows": [
+         [
+          "データベース",
+          "SQLite（WAL。-wal / -shm を伴う）",
+          "{dataDir}/expense.db（既定 data/）"
+         ],
+         [
+          "バックアップ",
+          "SQLite（VACUUM INTO）",
+          "{dataDir}/backup-YYYYMMDD-HHmmss.db"
+         ],
+         [
+          "仕訳 CSV",
+          "UTF-8 BOM 付き・CRLF・20 列、文字列は二重引用符、先頭 = + - @ タブ CR に ' を前置",
+          "ブラウザのダウンロード（仕訳_YYYYMMDD.csv / journal_YYYYMMDD.csv）"
+         ],
+         [
+          "config.json",
+          "JSON（第 9 章）",
+          "アプリのフォルダー直下"
+         ]
+        ],
+        "widths": [
+         "30mm",
+         null,
+         "60mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "API エンドポイント",
+     "break": false,
+     "blocks": [
+      {
+       "p": "すべて /api 配下の JSON API で、src/api/*.js の router.add() 登録と一致する。{master} は users / departments / accounts / tax-codes / categories / payment-methods / roles / approval-routes / journal-templates の 9 種（accounts / tax-codes / roles の :pk はコード、他は ID）。"
+      },
+      {
+       "table": {
+        "head": [
+         "メソッド",
+         "パス",
+         "権限",
+         "入出力"
+        ],
+        "rows": [
+         [
+          "POST",
+          "/api/auth/login",
+          "public",
+          "{login_id, password} → {user, session_id} + Cookie"
+         ],
+         [
+          "POST",
+          "/api/auth/logout",
+          "user",
+          "セッション削除"
+         ],
+         [
+          "GET",
+          "/api/auth/me",
+          "user",
+          "ログイン者の情報（roles, is_manager_of, must_change_password, delegate_*）"
+         ],
+         [
+          "PUT",
+          "/api/auth/password",
+          "user",
+          "{current_password, new_password}"
+         ],
+         [
+          "GET",
+          "/api/auth/config",
+          "public",
+          "{company_name, show_demo_hint, demo_mode, demo_accounts[]}"
+         ],
+         [
+          "GET",
+          "/api/masters",
+          "user",
+          "有効マスタ一括（categories, payment_methods, tax_codes, departments, users, accounts, roles, settings）"
+         ],
+         [
+          "GET",
+          "/api/dashboard",
+          "user",
+          "ダッシュボード集計"
+         ],
+         [
+          "GET",
+          "/api/reports",
+          "user（scope=all は ACCOUNTING / ADMIN）",
+          "?scope&status&q&applicant_id&limit&offset → {items, total, limit, offset}"
+         ],
+         [
+          "POST",
+          "/api/reports",
+          "user",
+          "下書き作成（201）"
+         ],
+         [
+          "GET",
+          "/api/reports/:id",
+          "閲覧権限者",
+          "申請詳細"
+         ],
+         [
+          "PUT",
+          "/api/reports/:id",
+          "本人",
+          "更新（version 必須、明細全置換）"
+         ],
+         [
+          "DELETE",
+          "/api/reports/:id",
+          "本人（DRAFT）",
+          "物理削除"
+         ],
+         [
+          "POST",
+          "/api/reports/:id/submit",
+          "本人",
+          "{version, comment?} 提出・再提出"
+         ],
+         [
+          "POST",
+          "/api/reports/:id/withdraw",
+          "本人",
+          "{version, comment?} 取下げ"
+         ],
+         [
+          "POST",
+          "/api/reports/:id/cancel",
+          "本人",
+          "{version, comment?} 取消"
+         ],
+         [
+          "POST",
+          "/api/reports/:id/preview-route",
+          "本人",
+          "ルートと候補者のプレビュー"
+         ],
+         [
+          "POST",
+          "/api/reports/:id/copy",
+          "本人",
+          "複製（201 + warnings）"
+         ],
+         [
+          "GET",
+          "/api/approvals/inbox",
+          "user",
+          "自分の承認待ち"
+         ],
+         [
+          "GET",
+          "/api/approvals/history",
+          "user",
+          "?limit&offset 自分の処理履歴"
+         ],
+         [
+          "POST",
+          "/api/approvals/:taskId/approve",
+          "候補者 / ADMIN 代理",
+          "{comment?, on_behalf_of_user_id?}"
+         ],
+         [
+          "POST",
+          "/api/approvals/:taskId/reject",
+          "同上",
+          "comment 必須"
+         ],
+         [
+          "POST",
+          "/api/approvals/:taskId/return",
+          "同上",
+          "comment 必須"
+         ],
+         [
+          "GET",
+          "/api/admin/approval-tasks",
+          "ADMIN",
+          "?status=PENDING&all&limit&offset 進行中タスク"
+         ],
+         [
+          "POST",
+          "/api/admin/approval-routes/test",
+          "ADMIN",
+          "ルートテスト（route で未保存定義）"
+         ],
+         [
+          "GET",
+          "/api/journals/pending-reports",
+          "ACCOUNTING",
+          "?kind=journal|payment"
+         ],
+         [
+          "GET",
+          "/api/journals/templates",
+          "ACCOUNTING / ADMIN",
+          "?event&is_active テンプレート一覧"
+         ],
+         [
+          "POST",
+          "/api/journals/preview",
+          "ACCOUNTING / ADMIN",
+          "{report_id, template_id | template, entry_date?}"
+         ],
+         [
+          "POST",
+          "/api/journals/generate",
+          "ACCOUNTING",
+          "{report_id, template_id, entry_date?} → DRAFT（201）"
+         ],
+         [
+          "POST",
+          "/api/journals/exports",
+          "ACCOUNTING",
+          "{from, to, status?, mark_exported?} → text/csv"
+         ],
+         [
+          "GET",
+          "/api/journals",
+          "ACCOUNTING",
+          "?status&from&to&event&report_id&q&limit&offset"
+         ],
+         [
+          "GET",
+          "/api/journals/:id",
+          "ACCOUNTING",
+          "仕訳詳細"
+         ],
+         [
+          "PUT",
+          "/api/journals/:id",
+          "ACCOUNTING",
+          "{version, entry_date?, description?, lines?[]}"
+         ],
+         [
+          "POST",
+          "/api/journals/:id/confirm",
+          "ACCOUNTING",
+          "{version}"
+         ],
+         [
+          "POST",
+          "/api/journals/:id/cancel",
+          "ACCOUNTING",
+          "{version, reason}"
+         ],
+         [
+          "POST",
+          "/api/journals/:id/reverse",
+          "ACCOUNTING",
+          "{version, entry_date, reason}（201）"
+         ],
+         [
+          "DELETE",
+          "/api/journals/:id",
+          "ACCOUNTING",
+          "下書き破棄（204）"
+         ],
+         [
+          "GET / POST",
+          "/api/admin/{master}",
+          "ADMIN",
+          "一覧（?is_active&q&limit&offset ほか）／作成（201 + warnings）"
+         ],
+         [
+          "GET / PUT / DELETE",
+          "/api/admin/{master}/:pk",
+          "ADMIN",
+          "取得／部分更新／削除（参照ありは 409 IN_USE。users は無効化のみ）"
+         ],
+         [
+          "POST",
+          "/api/admin/users/:pk/reset-password",
+          "ADMIN",
+          "{new_password?}"
+         ],
+         [
+          "GET",
+          "/api/admin/audit-logs",
+          "ADMIN",
+          "?from&to&user_id&action&target_type&target_id&q&limit&offset"
+         ],
+         [
+          "GET / PUT",
+          "/api/admin/settings",
+          "ADMIN",
+          "設定 5 キー（PUT は changed[] を返す）"
+         ],
+         [
+          "POST",
+          "/api/admin/backup",
+          "ADMIN",
+          "VACUUM INTO → {file_name, path, size_bytes, created_at}"
+         ]
+        ],
+        "widths": [
+         "22mm",
+         "62mm",
+         "35mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "API 共通規約",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "規約"
+        ],
+        "rows": [
+         [
+          "必須ヘッダ",
+          "/api は X-Requested-With: fetch 必須（欠落 400）。Sec-Fetch-Site が cross-site / same-site なら 403。Host が allowedHosts に無ければ 400 BAD_HOST"
+         ],
+         [
+          "ボディ",
+          "POST / PUT / DELETE のみ。Content-Type: application/json 必須（415）、1 MiB 上限（413）、構文エラー・オブジェクト以外は 400"
+         ],
+         [
+          "エラー形式",
+          "{\"error\": {\"code\", \"message\", \"details\"}}。422 の項目エラーは details[{path, field, message}]"
+         ],
+         [
+          "ページング",
+          "limit 既定 50・最大 500、offset 既定 0。応答は {items, total}"
+         ],
+         [
+          "楽観ロック",
+          "状態を変える申請・仕訳 API は {version} 必須。不一致は 409 STALE_VERSION、状態が進んでいれば 409 STATE_CHANGED"
+         ],
+         [
+          "成功応答",
+          "オブジェクトは 200 JSON、{status: 201, json} は 201、HttpResponse / Buffer はそのまま（CSV）、undefined / null は 204。API は Cache-Control: no-store"
+         ]
+        ],
+        "widths": [
+         "30mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "コマンドライン",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "コマンド",
+         "動作"
+        ],
+        "rows": [
+         [
+          "node --disable-warning=ExperimentalWarning server.js",
+          "サーバを起動（npm start / start.cmd）"
+         ],
+         [
+          "node ... server.js --reset-demo",
+          "デモデータを初期化して終了（npm run reset / reset.cmd）"
+         ],
+         [
+          "node ... --test \"tests/**/*.test.js\"",
+          "全テストを実行（npm test）"
+         ],
+         [
+          "node ... tools/capture-docs.mjs [出力先]",
+          "解説書用の画面キャプチャを一時 DB で取得（任意）"
+         ],
+         [
+          "node ... tools/export-pdf.mjs <html>",
+          "docs の HTML を PDF 化（任意）"
+         ],
+         [
+          "node ... tools/screenshot.mjs <シナリオ JSON> [出力先]",
+          "起動済みサーバの画面をシナリオで撮影（任意）"
+         ]
+        ],
+        "widths": [
+         "85mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "外部サイト・サービス",
+     "break": false,
+     "blocks": [
+      {
+       "p": "外部サイト・外部サービスとの通信は無い。起動時に openBrowser=true なら OS の start コマンドで既定ブラウザを開く。CSV は会計ソフトへの受け渡しファイルとしてのみ扱う（会計ソフトとの直接連携は無い）。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "申請の状態遷移",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "操作",
+         "実行者",
+         "前状態",
+         "後状態"
+        ],
+        "rows": [
+         [
+          "提出",
+          "本人",
+          "DRAFT / RETURNED / WITHDRAWN",
+          "PENDING（全スキップなら APPROVED）"
+         ],
+         [
+          "取下げ",
+          "本人",
+          "PENDING",
+          "WITHDRAWN"
+         ],
+         [
+          "取消",
+          "本人",
+          "RETURNED / WITHDRAWN",
+          "CANCELLED"
+         ],
+         [
+          "承認",
+          "候補者・ADMIN 代理",
+          "PENDING",
+          "PENDING（次ステップ）/ APPROVED（最終）"
+         ],
+         [
+          "却下",
+          "同上",
+          "PENDING",
+          "REJECTED"
+         ],
+         [
+          "差戻し",
+          "同上",
+          "PENDING",
+          "RETURNED"
+         ],
+         [
+          "承認仕訳の確定",
+          "ACCOUNTING",
+          "APPROVED",
+          "JOURNALIZED（支払要否なしは PAID、履歴 AUTO_PAID）"
+         ],
+         [
+          "支払仕訳の確定",
+          "ACCOUNTING",
+          "JOURNALIZED（要支払）",
+          "PAID"
+         ],
+         [
+          "承認仕訳の確定取消・反対仕訳",
+          "ACCOUNTING",
+          "JOURNALIZED / PAID（AUTO_PAID）",
+          "APPROVED"
+         ],
+         [
+          "支払仕訳の確定取消・反対仕訳",
+          "ACCOUNTING",
+          "PAID",
+          "JOURNALIZED"
+         ],
+         [
+          "複製",
+          "本人",
+          "全状態",
+          "新規 DRAFT"
+         ],
+         [
+          "削除",
+          "本人",
+          "DRAFT",
+          "物理削除"
+         ]
+        ],
+        "widths": [
+         "45mm",
+         "35mm",
+         null,
+         null
+        ]
+       }
+      },
+      {
+       "p": "状態を変える操作はすべて expense_reports.version を +1 し、approval_history と audit_logs に同一トランザクションで記録する。"
+      }
+     ]
+    },
+    {
+     "title": "承認ルートの選択",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "有効なルートを priority 昇順（同値は id 昇順）に並べ、適用条件にすべて一致する最初のルートを採用する。",
+        "一致が無ければ既定ルート（is_default=1）を採用する。それも無ければ 422 NO_ROUTE。",
+        "ルートテストでは未保存定義（target）を評価し、target より先に走査されて一致する既存ルートを shadowed_by として返す。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "ステップの実体化（buildTasks）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "順",
+         "処理"
+        ],
+        "rows": [
+         [
+          "①",
+          "min_amount があり税込合計がそれ未満ならスキップ（AMOUNT_BELOW）"
+         ],
+         [
+          "②",
+          "承認者種別ごとに本来の候補者を解決（部門長は無効・本人なら上位部門へ遡る。深さ上限 20・循環検出）"
+         ],
+         [
+          "③",
+          "提出日が委任期間内の候補者について委任先を候補に追加し、本来候補の行に delegate_user_id を保存"
+         ],
+         [
+          "④⑤",
+          "申請者本人が候補なら self_action に従う（SKIP: 除外し空ならスキップ（SELF）、ALLOW: 許可、ESCALATE: 上位部門長へ）。本人由来の委任先も除外"
+         ],
+         [
+          "⑥",
+          "skip_if_same_approver=1 で本来候補全員が同 round の前ステップで承認済みならスキップ（SAME_APPROVER）。提出時は成立せず、承認で次へ進む advance() が再評価"
+         ],
+         [
+          "⑦",
+          "候補者 0 人なら on_empty に従う（SKIP: スキップ（NO_CANDIDATE）、ERROR: 422 NO_APPROVER）"
+         ]
+        ],
+        "widths": [
+         "15mm",
+         null
+        ]
+       }
+      },
+      {
+       "p": "ALL の完了条件は「判定時点で有効かつ委任先でない候補全員が行動済み」（無効化済みの未行動者は妨げない）。提出・プレビュー・ルートテスト・シード投入は同じ関数を使う。"
+      }
+     ]
+    },
+    {
+     "title": "税額計算",
+     "break": false,
+     "blocks": [
+      {
+       "code": "n = amount × rate,  d = 100 + rate\nFLOOR（既定）: tax = trunc(n / d)\nROUND        : tax = trunc((2n + d) / (2d))\ndeductible_rate < 100 のとき: tax = 同じ丸めで tax × deductible_rate ÷ 100\n例: 10,000 円 T10 → 909、T10N80 → 727、3,240 円 T08 → 240"
+      },
+      {
+       "p": "合計は total_amount = Σamount、total_tax = Σtax_amount をサーバで再計算する。仕訳エンジンは GROSS = Σamount、NET = Σ(amount − tax_amount)、TAX = Σtax_amount の合算のみを行い、集約単位で税を再計算しない。このため ΣNET + ΣTAX = ΣGROSS が常に成り立つ。"
+      }
+     ]
+    },
+    {
+     "title": "仕訳生成（generateJournal）",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "テンプレートの計上日基準で計上日を決める（APPROVED_AT = 決裁日、LINE_DATE_MAX、SUBMITTED_AT、TODAY = 指定日。PAYMENT は TODAY 固定）。",
+        "行ルールごとに filter で対象明細を絞り、実効グループキー（group_by に、科目・税区分・部門・相手先の決定に必要なキー（経費区分・支払方法・税区分・負担部門・明細）を加えたもの）で集約する。",
+        "科目・部門・税区分・相手先を決め、金額 0 の行は出力しない。税計算区分は NET 行 = 別記、GROSS かつ税区分あり = 内税（税額 = グループの Σ税額）、その他 = 対象外。",
+        "借方合計 ≠ 貸方合計なら JOURNAL_UNBALANCED（差額・拾われなかった明細・科目 × 税区分別内訳・ヒント付き）、対象明細 0 件なら NO_TARGET_LINES、仮払消費税科目が無ければ TAX_ACCOUNT_MISSING。",
+        "プレースホルダ展開は正規表現置換のみ（Function / eval 不使用）。集約行の明細単位の値は一意ならその値、複数なら先頭 + 「 他N件」。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "採番と年度",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "年度は fiscal_year_start_month（既定 4）より前の月なら前年とする。",
+        "sequences を UPDATE … SET value = value + 1 … RETURNING で採番する（提出・確定と同一トランザクション）。申請番号 EXP-{年度}-{5 桁}（初回提出時）、仕訳番号 JE-{年度}-{5 桁}（確定時）。",
+        "確定取消・反対仕訳でも番号を保持し、欠番を作らない。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "支払要否",
+     "break": false,
+     "blocks": [
+      {
+       "p": "明細に精算種別 REIMBURSE の支払方法が 1 件以上あれば支払要否ありとする（services/journals.js paymentInfo() が唯一の判定箇所）。支払要否なしの申請は承認仕訳の確定と同一トランザクションで JOURNALIZED を経て PAID に遷移する。判定が後から反転しないよう、提出済み明細が参照する支払方法の精算種別は変更できない。"
+      }
+     ]
+    },
+    {
+     "title": "トランザクション",
+     "break": false,
+     "blocks": [
+      {
+       "p": "書込みはすべて db.tx(fn)（BEGIN IMMEDIATE → fn → COMMIT、例外時 ROLLBACK、入れ子は外側に参加、fn が Promise を返すと例外）の中で行う。ハンドラは「await で入力を揃える → 同期 tx() → 応答」の形に固定し、tx 内で await・ファイル I/O・scrypt を行わない。同期 API のため 1 つの tx 内で他のリクエストは割り込まない。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能",
+   "sections": [
+    {
+     "title": "セキュリティ",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "仕様"
+        ],
+        "rows": [
+         [
+          "パスワード",
+          "scrypt（N=16384, r=8, p=1, 64 byte）+ 16 byte salt、timingSafeEqual で照合。ポリシーは 8〜128 文字・英字と数字各 1 以上・ID と同一不可・前後空白不可"
+         ],
+         [
+          "セッション",
+          "token = randomBytes(32) の base64url。DB には sha256(token) のみ保存。Cookie ewf_session は HttpOnly; SameSite=Lax; Path=/; Max-Age=12 時間（cookieSecure=true で Secure）。有効期限は絶対 12 時間"
+         ],
+         [
+          "セッション失効",
+          "ログアウト、パスワード変更（他セッション）、ADMIN による無効化・ロール変更・パスワード初期化（当該ユーザーの全セッション）"
+         ],
+         [
+          "ログインガード",
+          "プロセス内 Map。5 分窓に 5 回失敗で 5 分ロック（429 + Retry-After）。存在しない ID もダミー scrypt で時間を揃え、失敗メッセージは固定"
+         ],
+         [
+          "CSRF",
+          "SameSite=Lax、X-Requested-With: fetch 必須、Sec-Fetch-Site の cross-site / same-site 拒否"
+         ],
+         [
+          "Host 検証",
+          "allowedHosts に無い Host は 400（DNS リバインディング対策）"
+         ],
+         [
+          "レスポンスヘッダ",
+          "X-Content-Type-Options: nosniff、X-Frame-Options: DENY、Referrer-Policy: no-referrer、Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; … frame-ancestors 'none'"
+         ],
+         [
+          "静的配信",
+          "GET / HEAD のみ。. 始まりのセグメント・NUL・publicDir 外は 404、MIME は固定表"
+         ],
+         [
+          "認可",
+          "ルート単位（public / user / ADMIN / ACCOUNTING）と行単位（本人・候補者・閲覧権限）をサーバで判定。違反は 403 + 監査 ACCESS_DENIED"
+         ],
+         [
+          "自己承認の禁止",
+          "申請者本人は候補から除外（ALLOW を明示した場合のみ許可）。代理で申請者本人を被代理者にする・ADMIN 自身の申請の代理は 403"
+         ],
+         [
+          "LAST_ADMIN",
+          "最後の有効 ADMIN の無効化・ADMIN 剥奪・自分自身の無効化は 409"
+         ],
+         [
+          "入力検証・インジェクション",
+          "SQL はすべてプレースホルダ。XSS は textContent と CSP。テンプレートは正規表現置換のみ。CSV は数式インジェクション対策の ' 前置"
+         ],
+         [
+          "秘密情報",
+          "監査ログの detail からパスワード系列を除外。初期・初期化パスワードは応答で 1 回だけ返す"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ログ",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "監査ログ（audit_logs）は追記専用で UPDATE / DELETE の API は無い。成功系は同一 tx 内、LOGIN_FAIL / LOGIN_LOCKED / ACCESS_DENIED は tx 外で記録する（action 一覧は付録 B）。",
+        "サーバのコンソールに 1 行アクセスログ（時刻・メソッド・パス・ステータス・ms）を出す（内部オプション log）。想定外の例外は console.error に出し 500 INTERNAL を返す。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "エラー処理",
+     "break": false,
+     "blocks": [
+      {
+       "p": "業務検証の失敗は 422、競合は 409、権限は 401 / 403、未知のパス・不正な id は 404（405 は使わない）で返す。エラーコードの一覧は付録 C に示す。画面は 422 を項目に紐付け、409 は共通トーストで再読込を促す。"
+      }
+     ]
+    },
+    {
+     "title": "性能・可用性",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "単一プロセス・同期 SQLite のため書込みは直列に処理される。ローカル〜小規模 LAN 利用を想定し、busy_timeout=5000ms を超える多人数同時書込みは想定外である。",
+        "ボディ 1 MiB、JSON 定義 64 KB、仕訳 1,000 行、ページサイズ最大 500 の上限を設ける。",
+        "終了時（SIGINT / SIGTERM）は wal_checkpoint(TRUNCATE) の後に DB を閉じる（3 秒でタイムアウト）。",
+        "ログインロックはメモリ上のみで、サーバ再起動で解除される。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "config.json と環境変数",
+     "break": false,
+     "blocks": [
+      {
+       "p": "優先順位は startServer の引数 > 環境変数 > config.json > 既定値（server.js DEFAULT_CONFIG）。環境変数の 0 / false / no / off は偽と解釈する。"
+      },
+      {
+       "table": {
+        "head": [
+         "キー",
+         "環境変数",
+         "既定値",
+         "意味"
+        ],
+        "rows": [
+         [
+          "host",
+          "EWF_HOST",
+          "127.0.0.1",
+          "待受アドレス（他 PC から使う場合のみ 0.0.0.0）"
+         ],
+         [
+          "port",
+          "EWF_PORT",
+          "8787",
+          "待受ポート（0〜65535）"
+         ],
+         [
+          "dataDir",
+          "EWF_DATA_DIR",
+          "data",
+          "DB とバックアップの保存先（server.js の所在基準）"
+         ],
+         [
+          "sessionHours",
+          "—",
+          "12",
+          "セッション有効時間"
+         ],
+         [
+          "cookieSecure",
+          "—",
+          "false",
+          "Cookie に Secure を付ける（HTTPS リバースプロキシ配下用）"
+         ],
+         [
+          "allowedHosts",
+          "—",
+          "[\"localhost\",\"127.0.0.1\",\"[::1]\"]",
+          "Host 検証の許可リスト"
+         ],
+         [
+          "openBrowser",
+          "EWF_OPEN_BROWSER",
+          "true",
+          "起動後にブラウザを開く"
+         ],
+         [
+          "demoMode",
+          "EWF_DEMO",
+          "true",
+          "新規 DB にデモデータを投入（false は admin のみ作成し初期パスワードを 1 回表示）"
+         ],
+         [
+          "log（内部）",
+          "—",
+          "true",
+          "1 行アクセスログ"
+         ],
+         [
+          "seedSamples（内部）",
+          "—",
+          "true",
+          "新規 DB でサンプル申請を投入するか"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "38mm",
+         "40mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "アプリ設定（app_settings）",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "キー",
+         "値 / 既定（デモ）",
+         "意味"
+        ],
+        "rows": [
+         [
+          "company_name",
+          "1〜100 文字 / サンプル株式会社",
+          "ヘッダとログイン画面に表示"
+         ],
+         [
+          "tax_rounding",
+          "FLOOR | ROUND / FLOOR",
+          "税額自動計算の丸め（以後保存される明細にのみ適用）"
+         ],
+         [
+          "fiscal_year_start_month",
+          "1〜12 / 4",
+          "申請番号・仕訳番号の年度判定"
+         ],
+         [
+          "small_amount_special",
+          "0 | 1 / 0",
+          "1 万円未満の明細で経過措置税区分を提案しない"
+         ],
+         [
+          "show_demo_hint",
+          "0 | 1 / 1",
+          "ログイン画面のデモアカウントヒント（demoMode=true のときのみ有効）"
+         ]
+        ],
+        "widths": [
+         "45mm",
+         "55mm",
+         null
+        ]
+       }
+      },
+      {
+       "note": "接続文字列や外部サービスの資格情報は存在しない。デモアカウントのパスワードは README に記載があるが本書には記載しない。他 PC へ公開する場合は全デモアカウントのパスワード変更または demoMode=false での運用が前提である。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "ビルド",
+     "break": false,
+     "blocks": [
+      {
+       "p": "ビルド工程は無い。ソースはすべて JavaScript（ES Modules）で、ファイルを編集してサーバを再起動する（画面は再読込する）だけで反映される。npm install も不要である。"
+      }
+     ]
+    },
+    {
+     "title": "配置",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "配置先 PC に Node.js v24 LTS（v22.16 以上）をインストールする。",
+        "expense-workflow フォルダーを一式コピーする（data/ は不要）。既存データを持ち込む場合は、サーバ停止後の data/expense.db か、バックアップファイルを expense.db に改名して data/ に置く（-wal / -shm はコピーしない）。",
+        "start.cmd で起動する。インストーラーは無い。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "起動・停止",
+     "break": false,
+     "blocks": [
+      {
+       "p": "起動時に Node 版を検査し（v22.16 未満・node:sqlite 不可は日本語メッセージで exit 1）、設定解決 → DB オープンとマイグレーション → 新規 DB ならシード → API 7 モジュールの登録 → listen → 「READY http://localhost:<port>」→ ブラウザ起動の順に進む。停止は Ctrl+C（SIGINT / SIGTERM）。"
+      }
+     ]
+    },
+    {
+     "title": "バックアップと復元",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "稼働中は 管理 > 設定 > バックアップ（POST /api/admin/backup、VACUUM INTO）で整合したコピーを作成する。",
+        "DB ファイルを直接コピーする場合はサーバ停止後に data/expense.db のみをコピーする。",
+        "復元はサーバを停止し、data/expense.db（-wal / -shm を含む）をバックアップファイルで置き換える。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "初期化",
+     "break": false,
+     "blocks": [
+      {
+       "p": "reset.cmd（node server.js --reset-demo）で DB を削除してデモデータを再投入する。サーバ稼働中はファイルが使用中のため失敗し、DB は変更されない。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "テストの種類と件数",
+     "break": false,
+     "blocks": [
+      {
+       "p": "テストは Node.js 標準のテストランナー（node --test）だけで書かれている。API テストは tests/helpers.js が一時ディレクトリに DB を作って startServer({port: 0}) を in-process 起動し、実際の HTTP を通す。件数は各ファイルの test() / it() 呼び出しを数えた値で、合計 237 件である。"
+      },
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "件数",
+         "主な確認内容"
+        ],
+        "rows": [
+         [
+          "util.test.js",
+          "26",
+          "日時・バインド・税計算・年度・採番・CSV セル・検証ヘルパ・tx"
+         ],
+         [
+          "auth.test.js",
+          "25",
+          "認証・セッション・ログインガード・CSRF・Host・ボディ検査・静的配信・ヘッダ・シード既定値"
+         ],
+         [
+          "approval-engine.test.js",
+          "33",
+          "ルート条件・選択・部門長解決・ステップ実体化 ①〜⑦・ALL・委任・validateRoute"
+         ],
+         [
+          "journal-engine.test.js",
+          "40",
+          "仕訳生成・実効グループキー・税区分分割・J_PAY・貸借不一致ヒント・validateTemplate"
+         ],
+         [
+          "reports-api.test.js",
+          "19",
+          "申請 API・承認 API・ダッシュボード・楽観ロック・権限・委任・代理承認"
+         ],
+         [
+          "journals-api.test.js",
+          "16",
+          "仕訳 API・CSV（20 列・BOM・CRLF）・確定取消・反対仕訳"
+         ],
+         [
+          "admin-api.test.js",
+          "38",
+          "9 マスタ CRUD・IN_USE・LAST_ADMIN・affected_tasks・パスワード初期化・設定・監査ログ・バックアップ"
+         ],
+         [
+          "db-migration.test.js",
+          "1",
+          "v1 → v2 マイグレーション"
+         ],
+         [
+          "seed-samples.test.js",
+          "11",
+          "デモデータ 12 件の再現と各アカウントの見え方"
+         ],
+         [
+          "e2e.test.js",
+          "10",
+          "デモウォークスルー ①〜⑤ と 403・代理承認・確定取消・反対仕訳・CSV"
+         ],
+         [
+          "frontend-pages.test.js",
+          "15",
+          "画面モジュールを最小 DOM シムで描画（明細グリッド・多重送信ガード・モーダル全閉 等）"
+         ],
+         [
+          "server-cli.test.js",
+          "3",
+          "Node 版検査のメッセージ・--reset-demo（子プロセス）"
+         ]
+        ],
+        "widths": [
+         "45mm",
+         "15mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "実行方法と結果",
+     "break": false,
+     "blocks": [
+      {
+       "code": "cd C:\\Users\\HideoA\\Desktop\\Calude\\expense-workflow\nnode --disable-warning=ExperimentalWarning --test \"tests/**/*.test.js\"   （npm test と同じ）"
+      },
+      {
+       "p": "2026-10-25 に本書作成のため実行した結果: tests 237 / suites 54 / pass 237 / fail 0 / cancelled 0 / skipped 0 / todo 0（所要約 110 秒）。テストは一時ディレクトリの DB を使うため data/expense.db に影響しない。docs/test-result.txt には 2026-09-05 実行時の結果（237 件すべて合格）が保存されている。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約事項",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "項目",
+         "内容"
+        ],
+        "rows": [
+         [
+          "範囲外機能",
+          "証憑添付、まとめ払い、法人カード引落消込、仮払金の差額精算、並列承認、兼務、Shift_JIS CSV、補助科目、HTTPS / 多要素認証、通知"
+         ],
+         [
+          "画面幅",
+          "1,280px 幅を基準とし、1,024px 未満では明細グリッド等が表内で横スクロールする。768px のレイアウトは基盤画面以外は目視未確認（docs/dev/INTEGRATION_NOTES.md）"
+         ],
+         [
+          "ログインロック",
+          "メモリ上のみ。サーバ再起動で解除される"
+         ],
+         [
+          "候補者の固定",
+          "提出後にユーザーを無効化しても候補者は再解決しない。affected_tasks の警告と代理承認で運用する。v1 DB から移行した場合、補完されなかった委任先行は行動できない"
+         ],
+         [
+          "同時実行",
+          "単一プロセス・同期 SQLite。多人数の同時書込みは想定外"
+         ],
+         [
+          "CSV の文字コード",
+          "UTF-8（BOM 付き）固定。Shift_JIS が必要なら Excel で保存し直す"
+         ],
+         [
+          "飲食費基準",
+          "交際費の 1 人あたり金額基準は自動判定しない"
+         ]
+        ],
+        "widths": [
+         "30mm",
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "既知の課題",
+     "break": false,
+     "blocks": [
+      {
+       "ul": [
+        "422 の details のキーが reports / approvals 系は field、journals / admin 系は path + field と統一されていない（画面は両方を受けるため動作に影響は無い）。",
+        "CSV ダウンロードの <a download> クリックはヘッドレスでは検証していない（API とバイト列は e2e で確認済み）。",
+        "start.cmd のブラウザ自動起動と SmartScreen 警告の実端末確認は記録上未実施である。",
+        "node:sqlite の experimental 警告を起動オプション --disable-warning=ExperimentalWarning で抑止している。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ソースファイル一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "ファイルごとの役割",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "役割"
+        ],
+        "rows": [
+         [
+          "server.js",
+          "エントリ。Node 版検査、TZ 設定、loadConfig、startServer（DB 初期化・Router・API 登録・listen）、serveStatic、セキュリティヘッダ、--reset-demo、終了処理"
+         ],
+         [
+          "src/db.js",
+          "openDb（PRAGMA・db.tx/run/get/all）、migrations [SQL_V1, SQL_V2]、migrate、initDatabase"
+         ],
+         [
+          "src/auth.js",
+          "scrypt ハッシュ、パスワードポリシー・生成、ログインガード、セッション、Cookie、ユーザーコンテキスト"
+         ],
+         [
+          "src/router.js",
+          "Router（登録・照合・共通ミドルウェア）、Host 検証、CSRF 検査、JSON 応答・エラー応答"
+         ],
+         [
+          "src/util.js",
+          "日時、bind、HttpError 等、readJsonBody、検証ヘルパ、calcTax、年度・採番・番号書式、csvText、audit、paginate"
+         ],
+         [
+          "src/refs.js",
+          "JSON 定義内のマスタ参照の走査（findJsonRefs）"
+         ],
+         [
+          "src/seed.js / seed-samples.js",
+          "デモマスタ（部門 4・ユーザー 9・科目 14・税区分 6・区分 8・支払方法 3・ルート 4・テンプレート 4・設定）／サンプル申請 12 件"
+         ],
+         [
+          "src/engines/approval.js",
+          "承認エンジン（matchCondition / selectRoute / resolveManager / buildTasks / isAllModeComplete / shouldSkipSameApprover 等）"
+         ],
+         [
+          "src/engines/journal.js",
+          "仕訳エンジン（generateJournal / effectiveGroupKeys / resolveEntryDate / aggregateValue 等）"
+         ],
+         [
+          "src/services/reports.js",
+          "申請の作成・更新・削除・一覧・詳細・提出・取下げ・取消・複製・ルートプレビュー・閲覧権限"
+         ],
+         [
+          "src/services/approvals.js",
+          "承認待ち・処理済・承認操作（委任・代理）・進行中タスク・ルートテスト"
+         ],
+         [
+          "src/services/journals.js",
+          "仕訳待ち・テンプレート・プレビュー・生成・一覧・詳細・更新・確定・確定取消・反対仕訳・破棄・CSV・支払要否"
+         ],
+         [
+          "src/services/admin.js",
+          "9 マスタ CRUD、ユーザー作成・更新・無効化・パスワード初期化・影響タスク、設定、監査ログ、バックアップ"
+         ],
+         [
+          "src/api/auth.js ほか 6",
+          "API ハンドラ（auth / masters / dashboard / reports / approvals / journals / admin）"
+         ],
+         [
+          "public/index.html / styles.css",
+          "SPA の入口 / 全画面共通 CSS（印刷用・レスポンシブ分岐を含む）"
+         ],
+         [
+          "public/js/app.js",
+          "起動、ヘッダ・ナビ（NAV_ITEMS / ADMIN_MENU）、ページ登録と dispatch"
+         ],
+         [
+          "public/js/core/api.js / router.js / store.js / ui.js",
+          "API 呼出（ApiError・401・409 処理）／hash ルーター／ユーザー・マスタキャッシュ／DOM 部品と表示名辞書"
+         ],
+         [
+          "public/js/pages/login.js / dashboard.js / account.js",
+          "ログイン／ダッシュボード／アカウント"
+         ],
+         [
+          "public/js/pages/reports*.js",
+          "申請一覧・作成編集・詳細と共通部品（税計算・ルート確認モーダル）"
+         ],
+         [
+          "public/js/pages/approvals.js",
+          "承認待ち・処理済・操作ダイアログ"
+         ],
+         [
+          "public/js/pages/accounting*.js",
+          "経理 4 タブ・仕訳作成モーダル・仕訳詳細"
+         ],
+         [
+          "public/js/pages/admin*.js",
+          "管理（ユーザー・マスタ共通・進行中タスク・監査ログ・設定・ルート設計・テンプレート設計・設計共通部品）"
+         ],
+         [
+          "public/js/shared/validate-route.mjs / validate-template.mjs / validators.mjs",
+          "ルート・テンプレート定義の検証（ブラウザとサーバで共用）"
+         ],
+         [
+          "tests/*.test.js・helpers.js・frontend-dom.js",
+          "テスト 12 本と補助（テストサーバ・HTTP クライアント・最小 DOM シム）"
+         ],
+         [
+          "tools/screenshot.mjs / capture-docs.mjs / export-pdf.mjs",
+          "ヘッドレス Edge による画面撮影・PDF 化（任意）"
+         ],
+         [
+          "start.cmd / reset.cmd / config.json / package.json",
+          "起動・初期化スクリプト／設定／パッケージ定義"
+         ]
+        ],
+        "widths": [
+         "70mm",
+         null
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "監査ログの操作コード",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "action 一覧",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "action",
+         "内容"
+        ],
+        "rows": [
+         [
+          "LOGIN_OK / LOGIN_FAIL / LOGIN_LOCKED",
+          "ログイン成功・失敗・ロック中の試行（失敗とロックは tx 外）"
+         ],
+         [
+          "LOGOUT / PASSWORD_CHANGE / PASSWORD_RESET",
+          "ログアウト・パスワード変更・初期化（パスワードは記録しない）"
+         ],
+         [
+          "REPORT_CREATE / UPDATE / DELETE",
+          "申請の作成・更新・削除"
+         ],
+         [
+          "REPORT_SUBMIT / WITHDRAW / CANCEL / COPY",
+          "提出・取下げ・取消・複製"
+         ],
+         [
+          "APPROVE / REJECT / RETURN",
+          "承認・却下・差戻し（代理・委任は被代理者付き）"
+         ],
+         [
+          "JOURNAL_GENERATE / UPDATE / CONFIRM / CANCEL / REVERSE / DELETE",
+          "仕訳の生成・行編集・確定・確定取消・反対仕訳・破棄"
+         ],
+         [
+          "JOURNAL_EXPORT",
+          "CSV 出力（件数・期間・状態・出力済フラグ）"
+         ],
+         [
+          "MASTER_CREATE / MASTER_UPDATE / MASTER_DISABLE",
+          "マスタの登録・更新（before / after）・無効化または削除"
+         ],
+         [
+          "SETTINGS_UPDATE",
+          "設定変更（before / after）"
+         ],
+         [
+          "BACKUP",
+          "バックアップ（ファイル名・サイズ）"
+         ],
+         [
+          "ACCESS_DENIED",
+          "権限のない操作の試行（tx 外）"
+         ]
+        ],
+        "widths": [
+         "80mm",
+         null
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "エラーコード一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "エラーコード",
+     "break": false,
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "code",
+         "HTTP",
+         "意味"
+        ],
+        "rows": [
+         [
+          "VALIDATION",
+          "400 / 413 / 415 / 422",
+          "入力・構造の不備"
+         ],
+         [
+          "BAD_HOST",
+          "400",
+          "Host が許可リストに無い"
+         ],
+         [
+          "UNAUTHORIZED",
+          "401",
+          "未ログイン・期限切れ・ログイン失敗"
+         ],
+         [
+          "FORBIDDEN",
+          "403",
+          "ロール不足・他人の申請・候補外・cross-site"
+         ],
+         [
+          "SELF_APPROVAL_FORBIDDEN",
+          "403",
+          "申請者本人を被代理者に指定 / ADMIN 自身の申請の代理"
+         ],
+         [
+          "NOT_FOUND",
+          "404",
+          "対象なし・形式不正・未知の API"
+         ],
+         [
+          "LOCKED",
+          "429",
+          "ログインロック中"
+         ],
+         [
+          "WRONG_PASSWORD",
+          "422",
+          "現在のパスワード不一致"
+         ],
+         [
+          "LAST_ADMIN",
+          "409",
+          "最後の有効 ADMIN の無効化等"
+         ],
+         [
+          "IN_USE",
+          "409",
+          "参照ありの削除・無効化、精算種別変更、システムロール削除"
+         ],
+         [
+          "NO_ROUTE / NO_APPROVER / NO_DEPARTMENT",
+          "422",
+          "提出時のルート・承認者・所属部門の不備"
+         ],
+         [
+          "TAX_CODE_OUT_OF_PERIOD",
+          "422",
+          "明細日付が税区分の有効期間外"
+         ],
+         [
+          "STALE_VERSION",
+          "409",
+          "楽観ロックの版不一致"
+         ],
+         [
+          "STATE_CHANGED",
+          "409",
+          "状態が想定と異なる"
+         ],
+         [
+          "NO_TARGET_LINES / JOURNAL_UNBALANCED / TAX_ACCOUNT_MISSING",
+          "422",
+          "仕訳生成の失敗"
+         ],
+         [
+          "JOURNAL_DRAFT_EXISTS",
+          "409",
+          "同じ申請・種別の下書きが既にある"
+         ],
+         [
+          "PAYMENT_EXISTS",
+          "409",
+          "有効な支払仕訳が残る承認仕訳の取消"
+         ],
+         [
+          "INTERNAL",
+          "500",
+          "想定外の例外"
+         ]
+        ],
+        "widths": [
+         "75mm",
+         "35mm",
+         null
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
